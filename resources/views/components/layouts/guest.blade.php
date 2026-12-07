@@ -1,19 +1,31 @@
-@props(['title'])
+@props(['title', 'description' => null])
 
-<x-layouts.document :title="$title">
-    <main class="flex min-h-screen flex-col items-center justify-center gap-6 px-4 py-10">
-        <a href="{{ route('home') }}" class="text-xl font-semibold tracking-tight">
-            {{ config('app.name') }}
-        </a>
+<x-layouts.document :title="$title" class="bg-white">
+    <div class="flex min-h-full">
+        <div class="flex flex-1 flex-col px-6 py-6 sm:px-10 lg:flex-none lg:basis-1/2 xl:basis-[46%]">
+            <a href="{{ route('home') }}" class="self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600">
+                <x-logo />
+            </a>
 
-        <div class="w-full max-w-sm rounded-xl bg-white p-6 shadow-sm ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800">
-            <h1 class="mb-6 text-lg font-semibold">{{ $title }}</h1>
+            <main class="mx-auto flex w-full max-w-[25rem] flex-1 flex-col justify-center py-12">
+                <div class="mb-8 flex flex-col gap-2">
+                    <h1 class="text-[1.75rem] leading-tight font-semibold tracking-tight text-gray-950">{{ $title }}</h1>
 
-            {{ $slot }}
+                    @if ($description)
+                        <p class="text-[0.95rem] leading-relaxed text-gray-500">{{ $description }}</p>
+                    @endif
+                </div>
+
+                {{ $slot }}
+
+                @isset($footer)
+                    <p class="mt-8 border-t border-gray-100 pt-6 text-center text-sm text-gray-500">{{ $footer }}</p>
+                @endisset
+            </main>
+
+            <p class="text-xs text-gray-400">&copy; {{ now()->year }} {{ config('app.name') }}. Built for Nigerian businesses.</p>
         </div>
 
-        @isset($footer)
-            <p class="text-sm text-gray-600 dark:text-gray-400">{{ $footer }}</p>
-        @endisset
-    </main>
+        <x-auth.showcase class="hidden lg:flex" />
+    </div>
 </x-layouts.document>

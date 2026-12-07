@@ -1,24 +1,25 @@
-<x-layouts.guest :title="__('Log in')">
-    <form method="POST" action="{{ route('login') }}" class="flex flex-col gap-4">
+<x-layouts.guest :title="__('Welcome back')" :description="__('Log in to check your payments and records.')">
+    <form method="POST" action="{{ route('login') }}" class="flex flex-col gap-5">
         @csrf
 
-        <x-form.input name="email" type="email" :label="__('Email address')" required autocomplete="email" autofocus />
-        <x-form.input name="password" type="password" :label="__('Password')" required autocomplete="current-password" />
+        <x-form.input name="email" type="email" :label="__('Email address')" placeholder="you@business.com" required autocomplete="email" autofocus />
 
-        <div class="flex items-center justify-between gap-4 text-sm">
-            <label class="flex items-center gap-2">
-                <input type="checkbox" name="remember" @checked(old('remember')) class="size-4 rounded border-gray-300 text-emerald-700 dark:border-gray-700">
-                {{ __('Remember me') }}
-            </label>
+        <x-form.input name="password" type="password" :label="__('Password')" required autocomplete="current-password">
+            <x-slot:corner>
+                <x-text-link href="{{ route('password.request') }}">{{ __('Forgot password?') }}</x-text-link>
+            </x-slot:corner>
+        </x-form.input>
 
-            <x-text-link href="{{ route('password.request') }}">{{ __('Forgot password?') }}</x-text-link>
-        </div>
+        <label class="flex items-center gap-2.5 text-sm text-gray-700">
+            <input type="checkbox" name="remember" @checked(old('remember')) class="size-4 rounded border-gray-300 accent-brand-700">
+            {{ __('Keep me logged in on this device') }}
+        </label>
 
-        <x-form.button>{{ __('Log in') }}</x-form.button>
+        <x-form.button class="mt-1">{{ __('Log in') }}</x-form.button>
     </form>
 
     <x-slot:footer>
-        {{ __('New here?') }}
+        {{ __('New to :app?', ['app' => config('app.name')]) }}
         <x-text-link href="{{ route('register') }}">{{ __('Create an account') }}</x-text-link>
     </x-slot:footer>
 </x-layouts.guest>

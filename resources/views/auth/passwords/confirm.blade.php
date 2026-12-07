@@ -1,17 +1,13 @@
-<x-layouts.guest :title="__('Confirm your password')">
-    <form method="POST" action="{{ route('password.confirm') }}" class="flex flex-col gap-4">
+<x-layouts.guest :title="__('Confirm your password')" :description="__('This is a protected area. Please confirm your password to continue.')">
+    <form method="POST" action="{{ route('password.confirm') }}" class="flex flex-col gap-5">
         @csrf
 
-        <p class="text-sm text-gray-600 dark:text-gray-400">
-            {{ __('Please confirm your password before continuing.') }}
-        </p>
+        <x-form.input name="password" type="password" :label="__('Password')" required autocomplete="current-password" autofocus>
+            <x-slot:corner>
+                <x-text-link href="{{ route('password.request') }}">{{ __('Forgot password?') }}</x-text-link>
+            </x-slot:corner>
+        </x-form.input>
 
-        <x-form.input name="password" type="password" :label="__('Password')" required autocomplete="current-password" autofocus />
-
-        <x-form.button>{{ __('Confirm password') }}</x-form.button>
+        <x-form.button class="mt-1">{{ __('Continue') }}</x-form.button>
     </form>
-
-    <x-slot:footer>
-        <x-text-link href="{{ route('password.request') }}">{{ __('Forgot password?') }}</x-text-link>
-    </x-slot:footer>
 </x-layouts.guest>

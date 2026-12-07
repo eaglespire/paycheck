@@ -13,11 +13,12 @@ it('redirects an unverified user to the verification notice', function () {
         ->assertRedirect(route('verification.notice'));
 });
 
-it('shows a verified user their dashboard', function () {
+it('greets a verified user by their first name', function () {
     $user = User::factory()->create(['name' => 'Tunde Bakare']);
 
     $this->actingAs($user)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee('Welcome, Tunde Bakare.');
+        ->assertSee('Welcome, Tunde')
+        ->assertDontSee('Welcome, Tunde Bakare');
 });

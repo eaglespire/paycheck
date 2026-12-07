@@ -1,1 +1,1 @@
-<a {{ $attributes->merge(['class' => 'font-medium text-emerald-700 hover:text-emerald-800 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300']) }}>{{ $slot }}</a>
+<a {{ $attributes->merge(['class' => 'font-semibold text-brand-700 underline-offset-4 hover:text-brand-800 hover:underline']) }}>{{ $slot }}</a>

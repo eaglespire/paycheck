@@ -6,12 +6,13 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        <meta name="theme-color" content="#0b3b2e">
 
         <title>{{ $title }} · {{ config('app.name') }}</title>
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="min-h-full bg-gray-50 font-sans text-gray-900 antialiased dark:bg-gray-950 dark:text-gray-100">
+    <body {{ $attributes->class(['h-full font-sans text-gray-950 antialiased']) }}>
         {{ $slot }}
     </body>
 </html>
