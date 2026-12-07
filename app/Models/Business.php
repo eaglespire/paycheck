@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BusinessRole;
 use App\Enums\BusinessType;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -81,6 +82,29 @@ class Business extends Model
             ->as('membership')
             ->withPivot('role')
             ->withTimestamps();
+    }
+
+    /**
+     * Get the people in the business in display order: the owner first, then by name.
+     *
+     * @return BelongsToMany<User, $this, Membership, 'membership'>
+     */
+    public function members(): BelongsToMany
+    {
+        return $this->users()
+            ->orderByRaw('business_user.role = ? desc', [BusinessRole::Owner->value])
+            ->orderBy('users.name')
+            ->orderBy('users.id');
+    }
+
+    /**
+     * Get the pending invitations to join the business.
+     *
+     * @return HasMany<BusinessInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(BusinessInvitation::class);
     }
 
     /**

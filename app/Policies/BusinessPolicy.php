@@ -48,6 +48,27 @@ class BusinessPolicy
     }
 
     /**
+     * Only the owner can invite people, change roles and remove members.
+     */
+    public function manageMembers(User $user, Business $business): Response
+    {
+        return $this->ownerOnly($user, $business);
+    }
+
+    /**
+     * Any member except the owner can leave. The business would be left
+     * without anyone in charge otherwise.
+     */
+    public function leave(User $user, Business $business): Response
+    {
+        return match ($user->roleIn($business)) {
+            BusinessRole::Owner => Response::deny(__('The owner cannot leave the business.')),
+            null => Response::denyAsNotFound(),
+            default => Response::allow(),
+        };
+    }
+
+    /**
      * Allow owners, deny other members, and hide the business from everyone else.
      */
     private function ownerOnly(User $user, Business $business): Response

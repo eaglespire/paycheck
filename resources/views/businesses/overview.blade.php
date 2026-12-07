@@ -1,4 +1,5 @@
 @php
+    $isOwner = $role === \App\Enums\BusinessRole::Owner;
     $notAdded = __('Not added yet');
     $details = [
         __('Account type') => $business->type->label(),
@@ -20,8 +21,11 @@
         </span>
     </x-slot:description>
 
-    <div class="grid gap-6 xl:grid-cols-3">
-        <x-setup-checklist :business="$business" class="xl:col-span-2" />
+    {{-- Setting up the business is the owner's job, so only they see the checklist. --}}
+    <div @class(['grid gap-6', 'xl:grid-cols-3' => $isOwner, 'lg:grid-cols-2' => ! $isOwner])>
+        @if ($isOwner)
+            <x-setup-checklist :business="$business" class="xl:col-span-2" />
+        @endif
 
         <section class="flex flex-col rounded-2xl bg-white shadow-xs ring-1 ring-gray-200">
             <div class="border-b border-gray-100 px-6 py-5">

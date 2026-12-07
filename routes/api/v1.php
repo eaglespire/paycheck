@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AcceptInvitationController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
+use App\Http\Controllers\Api\V1\InvitationController;
+use App\Http\Controllers\Api\V1\MemberController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -17,7 +20,33 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('user', CurrentUserController::class)->name('user.show');
 
+    // Open to unverified users: accepting an emailed invitation verifies the address.
+    Route::post('invitations/accept', AcceptInvitationController::class)
+        ->middleware('throttle:invitations')
+        ->name('invitations.accept');
+
     Route::middleware('verified')->group(function () {
         Route::apiResource('businesses', BusinessController::class)->only(['index', 'store', 'show']);
+
+        Route::prefix('businesses/{business}')
+            ->name('businesses.')
+            ->middleware('can:view,business')
+            ->scopeBindings()
+            ->group(function () {
+                Route::get('members', [MemberController::class, 'index'])->name('members.index');
+                Route::patch('members/{user:ulid}', [MemberController::class, 'update'])->name('members.update');
+                Route::delete('members/{user:ulid}', [MemberController::class, 'destroy'])
+                    ->middleware('throttle:6,1')
+                    ->name('members.destroy');
+
+                Route::get('invitations', [InvitationController::class, 'index'])->name('invitations.index');
+                Route::post('invitations', [InvitationController::class, 'store'])
+                    ->middleware('throttle:invitations')
+                    ->name('invitations.store');
+                Route::post('invitations/{invitation}/resend', [InvitationController::class, 'resend'])
+                    ->middleware('throttle:invitations')
+                    ->name('invitations.resend');
+                Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
+            });
     });
 });

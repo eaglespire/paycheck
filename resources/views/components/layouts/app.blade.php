@@ -21,6 +21,9 @@
 
             <nav class="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3" aria-label="{{ __('Main') }}">
                 <x-nav.link icon="home" :href="$overviewUrl" :active="request()->routeIs('dashboard', 'businesses.overview')">{{ __('Overview') }}</x-nav.link>
+                @if ($business)
+                    <x-nav.link icon="users" :href="route('businesses.team', $business)" :active="request()->routeIs('businesses.team')">{{ __('Team') }}</x-nav.link>
+                @endif
 
                 <p class="mt-6 mb-1 px-3 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Modules') }}</p>
                 <x-nav.link icon="shield-check" soon>{{ __('Payments') }}</x-nav.link>
@@ -87,6 +90,29 @@
 
                 {{ $slot }}
             </main>
+        </div>
+    </div>
+
+    {{-- Success message from flash() in resources/js/flash.js, or a session "toast" from the server --}}
+    <div x-data="flashToast(@js(session('toast')))" class="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-4 sm:justify-end sm:p-6" aria-live="polite">
+        <div
+            x-cloak
+            x-show="visible"
+            x-transition:enter="transition duration-200 ease-out"
+            x-transition:enter-start="translate-y-2 opacity-0"
+            x-transition:enter-end="translate-y-0 opacity-100"
+            x-transition:leave="transition duration-150 ease-in"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
+            class="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl bg-gray-950 py-3 pr-3 pl-4 text-sm text-white shadow-lg ring-1 ring-black/5"
+            role="status"
+        >
+            <x-icon name="check-circle" class="mt-px size-5 text-brand-300" />
+            <p class="flex-1 pt-px font-medium" x-text="message"></p>
+            <button type="button" @click="dismiss" class="grid size-6 place-items-center rounded-md text-gray-400 hover:bg-white/10 hover:text-white">
+                <x-icon name="x-mark" class="size-4" />
+                <span class="sr-only">{{ __('Dismiss') }}</span>
+            </button>
         </div>
     </div>
 </x-layouts.document>

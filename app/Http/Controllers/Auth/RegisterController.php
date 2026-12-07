@@ -3,9 +3,14 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\Business;
+use App\Models\BusinessInvitation;
 use App\Models\User;
+use App\Services\Businesses\AcceptInvitation;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
 use Illuminate\Foundation\Auth\RegistersUsers;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
@@ -33,11 +38,14 @@ class RegisterController extends Controller
     protected $redirectTo = '/dashboard';
 
     /**
-     * Create a new controller instance.
-     *
-     * @return void
+     * The business joined by accepting an invitation during sign-up, if any.
      */
-    public function __construct()
+    private ?Business $joinedBusiness = null;
+
+    /**
+     * Create a new controller instance.
+     */
+    public function __construct(private AcceptInvitation $acceptInvitation)
     {
         $this->middleware('guest');
     }
@@ -57,16 +65,57 @@ class RegisterController extends Controller
     }
 
     /**
+     * Take someone who joined through an invitation straight to the business.
+     * Everyone else goes back to the page they came from, or the dashboard.
+     */
+    protected function registered(Request $request, mixed $user): RedirectResponse
+    {
+        if ($this->joinedBusiness !== null) {
+            $request->session()->forget('url.intended');
+
+            return redirect()
+                ->route('businesses.overview', $this->joinedBusiness)
+                ->with('toast', __('Welcome to :business.', ['business' => $this->joinedBusiness->name]));
+        }
+
+        return redirect()->intended($this->redirectPath());
+    }
+
+    /**
      * Create a new user instance after a valid registration.
      *
      * @param  array{name: string, email: string, password: string}  $data
      */
     protected function create(array $data): User
     {
-        return User::create([
+        $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
         ]);
+
+        $this->joinedBusiness = $this->acceptInvitationFromSession($user);
+
+        return $user;
+    }
+
+    /**
+     * Accept the invitation the guest opened before signing up, if it was sent
+     * to the address they signed up with.
+     *
+     * The invitation link already proved they own that address, so accepting
+     * marks the email verified. That happens before the Registered event, so
+     * no separate verification email is sent.
+     */
+    private function acceptInvitationFromSession(User $user): ?Business
+    {
+        $token = request()->session()->pull('invitation_token');
+        $invitation = is_string($token) ? BusinessInvitation::findByToken($token) : null;
+
+        if ($invitation === null || $invitation->isExpired() || ! $invitation->isFor($user)) {
+            return null;
+        }
+
+        return $this->acceptInvitation->handle($invitation, $user);
     }
 }

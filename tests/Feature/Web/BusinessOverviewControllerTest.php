@@ -35,3 +35,24 @@ it('lists only the user’s own businesses in the switcher', function () {
         ->assertSee('Beta Foods')
         ->assertDontSee('Gamma Pharmacy');
 });
+
+it('shows the setup checklist to the owner', function () {
+    $owner = User::factory()->create();
+    $business = Business::factory()->withMember($owner)->create();
+
+    $this->actingAs($owner)
+        ->get(route('businesses.overview', $business))
+        ->assertOk()
+        ->assertSee('Get set up');
+});
+
+it('hides the setup checklist from staff and accountants', function (BusinessRole $role) {
+    $user = User::factory()->create();
+    $business = Business::factory()->withMember($user, $role)->create();
+
+    $this->actingAs($user)
+        ->get(route('businesses.overview', $business))
+        ->assertOk()
+        ->assertSee('Business details')
+        ->assertDontSee('Get set up');
+})->with([BusinessRole::Staff, BusinessRole::Accountant]);
