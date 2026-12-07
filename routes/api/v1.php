@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,4 +16,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('user', CurrentUserController::class)->name('user.show');
+
+    Route::middleware('verified')->group(function () {
+        Route::apiResource('businesses', BusinessController::class)->only(['index', 'store', 'show']);
+    });
 });

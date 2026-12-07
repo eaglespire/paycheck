@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\BusinessType;
+use Database\Factories\BusinessFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+
+/**
+ * @property int $id
+ * @property string $ulid
+ * @property BusinessType $type
+ * @property string $name
+ * @property string|null $rc_number
+ * @property string|null $tin
+ * @property bool $is_professional_services
+ * @property int $financial_year_start_month
+ * @property int|null $practice_id
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
+ * @property-read Membership|null $membership
+ */
+#[Fillable(['type', 'name', 'rc_number', 'tin', 'is_professional_services', 'financial_year_start_month'])]
+class Business extends Model
+{
+    /** @use HasFactory<BusinessFactory> */
+    use HasFactory, HasUlids, SoftDeletes;
+
+    /**
+     * Get the columns that should receive a unique identifier.
+     *
+     * The ULID is the public identifier; the numeric id stays internal.
+     *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['ulid'];
+    }
+
+    /**
+     * Get the route key for the model.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'ulid';
+    }
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => BusinessType::class,
+            'is_professional_services' => 'boolean',
+            'financial_year_start_month' => 'integer',
+        ];
+    }
+
+    /**
+     * Get the people who belong to the business, with their role.
+     *
+     * @return BelongsToMany<User, $this, Membership, 'membership'>
+     */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)
+            ->using(Membership::class)
+            ->as('membership')
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    /**
+     * Get the accounting practice that manages this business.
+     *
+     * @return BelongsTo<Business, $this>
+     */
+    public function practice(): BelongsTo
+    {
+        return $this->belongsTo(Business::class, 'practice_id');
+    }
+
+    /**
+     * Get the client businesses managed by this accounting practice.
+     *
+     * @return HasMany<Business, $this>
+     */
+    public function clients(): HasMany
+    {
+        return $this->hasMany(Business::class, 'practice_id');
+    }
+}

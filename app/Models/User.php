@@ -2,13 +2,16 @@
 
 namespace App\Models;
 
+use App\Enums\BusinessRole;
 use App\Notifications\Auth\QueuedResetPassword;
 use App\Notifications\Auth\QueuedVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -17,6 +20,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property int $id
+ * @property string $ulid
  * @property string $name
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -30,7 +34,45 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasUlids, Notifiable;
+
+    /**
+     * Get the columns that should receive a unique identifier.
+     *
+     * The ULID is the public identifier; the numeric id stays internal.
+     *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['ulid'];
+    }
+
+    /**
+     * Get the businesses the user belongs to, with their role in each.
+     *
+     * @return BelongsToMany<Business, $this, Membership, 'membership'>
+     */
+    public function businesses(): BelongsToMany
+    {
+        return $this->belongsToMany(Business::class)
+            ->using(Membership::class)
+            ->as('membership')
+            ->withPivot('role')
+            ->withTimestamps();
+    }
+
+    /**
+     * Get the user's role in the given business, or null if they are not a member.
+     */
+    public function roleIn(Business $business): ?BusinessRole
+    {
+        return $this->businesses()
+            ->whereKey($business->getKey())
+            ->first()
+            ?->membership
+            ?->role;
+    }
 
     /**
      * Get the attributes that should be cast.

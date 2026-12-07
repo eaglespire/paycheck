@@ -1,7 +1,8 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'business' => null])
 
 @php
     $user = auth()->user();
+    $overviewUrl = $business ? route('businesses.overview', $business) : route('dashboard');
 @endphp
 
 <x-layouts.document :title="$title" class="bg-gray-50">
@@ -9,11 +10,17 @@
         {{-- Desktop sidebar --}}
         <aside class="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-gray-200 bg-white lg:flex">
             <div class="flex h-16 shrink-0 items-center px-5">
-                <a href="{{ route('dashboard') }}"><x-logo /></a>
+                <a href="{{ $overviewUrl }}"><x-logo /></a>
             </div>
 
+            @if ($business)
+                <div class="px-3 pb-2">
+                    <x-business-switcher :current="$business" />
+                </div>
+            @endif
+
             <nav class="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3" aria-label="{{ __('Main') }}">
-                <x-nav.link icon="home" :href="route('dashboard')" :active="request()->routeIs('dashboard')">{{ __('Overview') }}</x-nav.link>
+                <x-nav.link icon="home" :href="$overviewUrl" :active="request()->routeIs('dashboard', 'businesses.overview')">{{ __('Overview') }}</x-nav.link>
 
                 <p class="mt-6 mb-1 px-3 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Modules') }}</p>
                 <x-nav.link icon="shield-check" soon>{{ __('Payments') }}</x-nav.link>
@@ -41,7 +48,7 @@
 
         {{-- Mobile header --}}
         <header class="sticky top-0 z-10 flex h-14 items-center justify-between border-b border-gray-200 bg-white/90 px-4 backdrop-blur lg:hidden">
-            <a href="{{ route('dashboard') }}"><x-logo /></a>
+            <a href="{{ $overviewUrl }}"><x-logo /></a>
 
             <details class="relative">
                 <summary class="list-none rounded-full [&::-webkit-details-marker]:hidden">
@@ -66,11 +73,15 @@
 
         <div class="lg:pl-64">
             <main class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-8 lg:py-12">
+                @if ($business)
+                    <x-business-switcher :current="$business" class="-mb-2 lg:hidden" />
+                @endif
+
                 <div class="flex flex-col gap-1.5">
                     <h1 class="text-2xl font-semibold tracking-tight text-gray-950 sm:text-[1.75rem]">{{ $title }}</h1>
 
                     @if ($description)
-                        <p class="text-[0.95rem] text-gray-500">{{ $description }}</p>
+                        <div class="text-[0.95rem] text-gray-500">{{ $description }}</div>
                     @endif
                 </div>
 

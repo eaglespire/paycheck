@@ -14,5 +14,7 @@
     </head>
     <body {{ $attributes->class(['h-full font-sans text-gray-950 antialiased']) }}>
         {{ $slot }}
+
+        @livewireScriptConfig
     </body>
 </html>
