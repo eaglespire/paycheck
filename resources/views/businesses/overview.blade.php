@@ -21,7 +21,7 @@
 
     @if ($isOwner)
         <x-slot:actions>
-            <a href="{{ route('businesses.team', $business) }}" class="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-semibold text-gray-800 shadow-xs ring-1 ring-gray-300 transition hover:bg-gray-50">
+            <a href="{{ route('businesses.team', [$business, 'invite' => 1]) }}" class="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-semibold text-gray-800 shadow-xs ring-1 ring-gray-300 transition hover:bg-gray-50">
                 <x-icon name="user-plus" class="size-4 text-gray-500" />
                 {{ __('Invite teammate') }}
             </a>

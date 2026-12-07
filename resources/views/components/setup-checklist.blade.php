@@ -21,7 +21,7 @@
             'title' => __('Invite your team'),
             'description' => $hasInvitedTeam ? __('Your team is on its way.') : __('Bring in staff to confirm payments, or your accountant.'),
             'done' => $hasInvitedTeam,
-            'href' => $business ? route('businesses.team', $business) : null,
+            'href' => $business ? route('businesses.team', [$business, 'invite' => 1]) : null,
             'action' => __('Invite'),
         ],
         [

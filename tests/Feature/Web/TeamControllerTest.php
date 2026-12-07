@@ -46,3 +46,29 @@ it('links to the team page from the sidebar', function () {
         ->get(route('businesses.overview', $this->business))
         ->assertSee(route('businesses.team', $this->business));
 });
+
+it('opens the invite dialog straight away when linked with ?invite=1', function () {
+    $this->actingAs($this->owner)
+        ->get(route('businesses.team', [$this->business, 'invite' => 1]))
+        ->assertSee('inviting: true', escape: false);
+
+    $this->actingAs($this->owner)
+        ->get(route('businesses.team', $this->business))
+        ->assertSee('inviting: false', escape: false);
+});
+
+it('never opens the invite dialog for staff', function () {
+    $this->actingAs($this->staff)
+        ->get(route('businesses.team', [$this->business, 'invite' => 1]))
+        ->assertDontSee('Invite someone to');
+});
+
+it('shows how long ago each member joined', function () {
+    $this->travel(-3)->days();
+    $business = Business::factory()->withMember($owner = User::factory()->create())->create();
+    $this->travelBack();
+
+    $this->actingAs($owner)
+        ->get(route('businesses.team', $business))
+        ->assertSee('3 days ago');
+});

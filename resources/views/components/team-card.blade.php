@@ -48,7 +48,7 @@
     @if ($canManage && $members->count() === 1 && $pendingInvitationCount === 0)
         <div class="mx-5 mb-5 flex flex-col gap-3 rounded-xl bg-gray-50 p-4 ring-1 ring-gray-100">
             <p class="text-sm text-gray-600">{{ __('Add staff to confirm payments, or give your accountant access to your records.') }}</p>
-            <a href="{{ $teamUrl }}" class="inline-flex h-9 w-fit items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-semibold text-gray-800 shadow-xs ring-1 ring-gray-300 transition hover:bg-gray-50">
+            <a href="{{ route('businesses.team', [$business, 'invite' => 1]) }}" class="inline-flex h-9 w-fit items-center gap-1.5 rounded-lg bg-white px-3 text-sm font-semibold text-gray-800 shadow-xs ring-1 ring-gray-300 transition hover:bg-gray-50">
                 <x-icon name="user-plus" class="size-4 text-gray-500" />
                 {{ __('Invite someone') }}
             </a>
