@@ -1,0 +1,67 @@
+<?php
+
+use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Facades\Notification;
+
+it('renders the registration form', function () {
+    $this->get(route('register'))
+        ->assertOk()
+        ->assertSee('Create your account');
+});
+
+it('creates an unverified user, emails a verification link and logs them in', function () {
+    Notification::fake();
+
+    $this->post(route('register'), [
+        'name' => 'Bisi Adeyemi',
+        'email' => 'bisi@example.com',
+        'password' => 'secret-password',
+        'password_confirmation' => 'secret-password',
+    ])->assertRedirect(route('dashboard'));
+
+    $user = User::sole();
+
+    expect($user)
+        ->name->toBe('Bisi Adeyemi')
+        ->email->toBe('bisi@example.com')
+        ->hasVerifiedEmail()->toBeFalse();
+
+    $this->assertAuthenticatedAs($user);
+    Notification::assertSentTo($user, VerifyEmail::class);
+});
+
+it('requires a name, email and password', function () {
+    $this->post(route('register'), [])
+        ->assertSessionHasErrors([
+            'name' => 'The name field is required.',
+            'email' => 'The email field is required.',
+            'password' => 'The password field is required.',
+        ]);
+
+    $this->assertGuest();
+});
+
+it('rejects an email address that is already registered', function () {
+    $existingUser = User::factory()->create();
+
+    $this->post(route('register'), [
+        'name' => 'Someone Else',
+        'email' => $existingUser->email,
+        'password' => 'secret-password',
+        'password_confirmation' => 'secret-password',
+    ])->assertSessionHasErrors(['email' => 'The email has already been taken.']);
+
+    expect(User::count())->toBe(1);
+});
+
+it('rejects a password confirmation that does not match', function () {
+    $this->post(route('register'), [
+        'name' => 'Bisi Adeyemi',
+        'email' => 'bisi@example.com',
+        'password' => 'secret-password',
+        'password_confirmation' => 'different-password',
+    ])->assertSessionHasErrors(['password' => 'The password field confirmation does not match.']);
+
+    $this->assertDatabaseEmpty('users');
+});

@@ -1,28 +1,23 @@
-@extends('layouts.app')
+<x-layouts.guest :title="__('Verify your email address')">
+    <div class="flex flex-col gap-4">
+        @if (session('resent'))
+            <x-status :message="__('A fresh verification link has been sent to your email address.')" />
+        @endif
 
-@section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card">
-                <div class="card-header">{{ __('Verify Your Email Address') }}</div>
+        <p class="text-sm text-gray-600 dark:text-gray-400">
+            {{ __('We sent a verification link to :email. Click it to finish setting up your account.', ['email' => auth()->user()->email]) }}
+        </p>
 
-                <div class="card-body">
-                    @if (session('resent'))
-                        <div class="alert alert-success" role="alert">
-                            {{ __('A fresh verification link has been sent to your email address.') }}
-                        </div>
-                    @endif
+        <form method="POST" action="{{ route('verification.resend') }}">
+            @csrf
+            <x-form.button>{{ __('Send the link again') }}</x-form.button>
+        </form>
 
-                    {{ __('Before proceeding, please check your email for a verification link.') }}
-                    {{ __('If you did not receive the email') }},
-                    <form class="d-inline" method="POST" action="{{ route('verification.resend') }}">
-                        @csrf
-                        <button type="submit" class="btn btn-link p-0 m-0 align-baseline">{{ __('click here to request another') }}</button>.
-                    </form>
-                </div>
-            </div>
-        </div>
+        <form method="POST" action="{{ route('logout') }}" class="text-center text-sm">
+            @csrf
+            <button type="submit" class="font-medium text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white">
+                {{ __('Log out') }}
+            </button>
+        </form>
     </div>
-</div>
-@endsection
+</x-layouts.guest>
