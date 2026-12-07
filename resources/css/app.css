@@ -7,8 +7,15 @@
     display: none !important;
 }
 
+@layer base {
+    html {
+        /* Inter: single-storey "a" and open digits read better in money tables. */
+        font-feature-settings: 'cv11', 'cv02', 'cv03', 'cv04';
+    }
+}
+
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     /* Brand: a deep, slightly teal green that reads as "money" and "verified". */
     --color-brand-50: oklch(0.975 0.018 166);

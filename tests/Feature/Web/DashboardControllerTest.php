@@ -23,7 +23,8 @@ it('greets a user without a business by first name and links to add one', functi
         ->assertOk()
         ->assertSee('Welcome, Tunde')
         ->assertDontSee('Welcome, Tunde Bakare')
-        ->assertSee(route('businesses.create'));
+        ->assertSee(route('businesses.create', ['type' => 'business']))
+        ->assertSee(route('businesses.create', ['type' => 'practice']));
 });
 
 it('sends a user with businesses to the one they joined most recently', function () {

@@ -1,48 +1,66 @@
 @php
-    $isOwner = $role === \App\Enums\BusinessRole::Owner;
     $notAdded = __('Not added yet');
     $details = [
         __('Account type') => $business->type->label(),
         __('Professional services') => $business->is_professional_services ? __('Yes') : __('No'),
-        __('Financial year starts') => now()->setDate(2000, $business->financial_year_start_month, 1)->translatedFormat('F'),
+        __('Financial year starts') => $financialYear[0]->translatedFormat('F'),
         __('CAC RC number') => $business->rc_number,
         __('Tax ID (TIN)') => $business->tin,
     ];
 @endphp
 
-<x-layouts.app :title="$business->name" :business="$business">
+<x-layouts.app :title="$greeting" :business="$business" :eyebrow="$today->translatedFormat('l, j F')">
     <x-slot:description>
-        <span class="inline-flex items-center gap-2">
-            {{ $business->type->label() }}
+        <span class="inline-flex flex-wrap items-center gap-2">
+            {{ $business->name }}
             @if ($role)
-                <span class="size-1 rounded-full bg-gray-300"></span>
                 <span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700 ring-1 ring-brand-600/15">{{ $role->label() }}</span>
             @endif
         </span>
     </x-slot:description>
 
-    {{-- Setting up the business is the owner's job, so only they see the checklist. --}}
-    <div @class(['grid gap-6', 'xl:grid-cols-3' => $isOwner, 'lg:grid-cols-2' => ! $isOwner])>
-        @if ($isOwner)
-            <x-setup-checklist :business="$business" class="xl:col-span-2" />
-        @endif
+    @if ($isOwner)
+        <x-slot:actions>
+            <a href="{{ route('businesses.team', $business) }}" class="inline-flex h-10 items-center gap-2 rounded-lg bg-white px-3.5 text-sm font-semibold text-gray-800 shadow-xs ring-1 ring-gray-300 transition hover:bg-gray-50">
+                <x-icon name="user-plus" class="size-4 text-gray-500" />
+                {{ __('Invite teammate') }}
+            </a>
+        </x-slot:actions>
+    @endif
 
-        <section class="flex flex-col rounded-2xl bg-white shadow-xs ring-1 ring-gray-200">
-            <div class="border-b border-gray-100 px-6 py-5">
-                <h2 class="text-base font-semibold text-gray-950">{{ __('Business details') }}</h2>
-            </div>
+    <div class="grid items-start gap-6 lg:grid-cols-3">
+        <div class="flex flex-col gap-6 lg:col-span-2">
+            <x-turnover-card
+                :business="$business"
+                :financial-year="$financialYear"
+                :threshold-kobo="$turnoverThresholdKobo"
+                :turnover-kobo="$turnoverKobo"
+            />
 
-            <dl class="divide-y divide-gray-100">
-                @foreach ($details as $label => $value)
-                    <div class="flex items-center justify-between gap-4 px-6 py-3.5">
-                        <dt class="text-sm text-gray-500">{{ $label }}</dt>
-                        <dd @class(['text-right text-sm', 'font-medium text-gray-950' => filled($value), 'text-gray-400' => blank($value)])>
-                            {{ filled($value) ? $value : $notAdded }}
-                        </dd>
-                    </div>
-                @endforeach
-            </dl>
-        </section>
+            {{-- Setting up the business is the owner's job, so only they see the checklist. --}}
+            @if ($isOwner)
+                <x-setup-checklist :business="$business" :has-invited-team="$hasInvitedTeam" />
+            @endif
+        </div>
+
+        <div class="flex flex-col gap-6">
+            <x-team-card :business="$business" :members="$members" :pending-invitation-count="$pendingInvitationCount" :can-manage="$isOwner" />
+
+            <section class="rounded-2xl bg-white shadow-xs ring-1 ring-gray-200">
+                <h2 class="px-5 pt-5 pb-2 text-base font-semibold text-gray-950">{{ __('Business details') }}</h2>
+
+                <dl class="flex flex-col px-2 pb-3">
+                    @foreach ($details as $label => $value)
+                        <div class="flex items-center justify-between gap-4 rounded-lg px-3 py-2">
+                            <dt class="text-sm text-gray-500">{{ $label }}</dt>
+                            <dd @class(['text-right text-sm', 'font-medium text-gray-950' => filled($value), 'text-gray-400' => blank($value)])>
+                                {{ filled($value) ? $value : $notAdded }}
+                            </dd>
+                        </div>
+                    @endforeach
+                </dl>
+            </section>
+        </div>
     </div>
 
     <x-module-grid />

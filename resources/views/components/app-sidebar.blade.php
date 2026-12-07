@@ -1,0 +1,75 @@
+@props(['business' => null])
+
+{{-- Navigation shared by the desktop sidebar and the mobile menu. --}}
+
+@php
+    $user = auth()->user();
+    $overviewUrl = $business ? route('businesses.overview', $business) : route('dashboard');
+@endphp
+
+<div {{ $attributes->merge(['class' => 'flex h-full flex-col']) }}>
+    <div class="flex h-16 shrink-0 items-center px-5">
+        <a href="{{ $overviewUrl }}" class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-600"><x-logo /></a>
+    </div>
+
+    @if ($business)
+        <div class="px-3">
+            <x-business-switcher :current="$business" />
+        </div>
+    @endif
+
+    <nav class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-5" aria-label="{{ __('Main') }}">
+        <x-nav.link icon="home" :href="$overviewUrl" :active="request()->routeIs('dashboard', 'businesses.overview')">{{ __('Overview') }}</x-nav.link>
+        @if ($business)
+            <x-nav.link icon="users" :href="route('businesses.team', $business)" :active="request()->routeIs('businesses.team')">{{ __('Team') }}</x-nav.link>
+        @endif
+
+        <p class="mt-6 mb-1.5 px-2.5 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Modules') }}</p>
+        <x-nav.link icon="shield-check" soon>{{ __('Payments') }}</x-nav.link>
+        <x-nav.link icon="document-text" soon>{{ __('Statements') }}</x-nav.link>
+        <x-nav.link icon="receipt" soon>{{ __('Invoices') }}</x-nav.link>
+    </nav>
+
+    {{-- Account menu, opening upwards --}}
+    <div x-data="{ open: false }" @keydown.escape.window="open = false" @click.outside="open = false" class="relative p-3">
+        <div
+            x-cloak
+            x-show="open"
+            x-transition.origin.bottom
+            class="absolute inset-x-3 bottom-full z-20 mb-1 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-gray-200"
+        >
+            <div class="px-2.5 pt-1.5 pb-2">
+                <p class="text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Signed in as') }}</p>
+                <p class="truncate text-sm font-medium text-gray-950">{{ $user->email }}</p>
+            </div>
+            <div class="border-t border-gray-100 pt-1">
+                <a href="{{ route('businesses.create') }}" class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    <x-icon name="plus" class="size-4 text-gray-400" />
+                    {{ __('Add a business') }}
+                </a>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+                        <x-icon name="logout" class="size-4 text-gray-400" />
+                        {{ __('Log out') }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <button
+            type="button"
+            @click="open = ! open"
+            :aria-expanded="open"
+            aria-haspopup="true"
+            class="flex w-full items-center gap-3 rounded-xl p-2 text-left transition hover:bg-gray-200/50"
+        >
+            <x-avatar :user="$user" class="size-8!" />
+            <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-semibold text-gray-950">{{ $user->name }}</span>
+                <span class="block truncate text-xs text-gray-500">{{ $user->email }}</span>
+            </span>
+            <x-icon name="chevron-up-down" class="size-4 text-gray-400" />
+        </button>
+    </div>
+</div>

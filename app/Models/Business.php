@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\BusinessRole;
 use App\Enums\BusinessType;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -68,6 +70,34 @@ class Business extends Model
             'is_professional_services' => 'boolean',
             'financial_year_start_month' => 'integer',
         ];
+    }
+
+    /**
+     * Get the first and last day of the financial year that contains the given
+     * day (today in Lagos time by default).
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    public function financialYear(?CarbonInterface $day = null): array
+    {
+        $day = CarbonImmutable::instance($day ?? now())->setTimezone(config()->string('app.display_timezone'));
+
+        $start = $day->setDate($day->year, $this->financial_year_start_month, 1)->startOfDay();
+
+        if ($start->isAfter($day)) {
+            $start = $start->subYear();
+        }
+
+        return [$start, $start->addYear()->subDay()];
+    }
+
+    /**
+     * Determine whether the business could qualify as a small company for tax.
+     * Professional services firms are excluded whatever their turnover.
+     */
+    public function canClaimSmallCompanyExemption(): bool
+    {
+        return ! $this->is_professional_services;
     }
 
     /**

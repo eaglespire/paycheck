@@ -2,7 +2,9 @@
 
 use App\Enums\BusinessRole;
 use App\Models\Business;
+use App\Models\BusinessInvitation;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 
 it('shows the business overview to a member', function () {
     $user = User::factory()->create();
@@ -56,3 +58,83 @@ it('hides the setup checklist from staff and accountants', function (BusinessRol
         ->assertSee('Business details')
         ->assertDontSee('Get set up');
 })->with([BusinessRole::Staff, BusinessRole::Accountant]);
+
+it('greets the user for the time of day in Lagos', function (string $utcTime, string $greeting) {
+    $this->travelTo(CarbonImmutable::parse("2026-12-07 {$utcTime}", 'UTC'));
+    $user = User::factory()->create(['name' => 'Tunde Bakare']);
+    $business = Business::factory()->withMember($user)->create();
+
+    $this->actingAs($user)
+        ->get(route('businesses.overview', $business))
+        ->assertSee("{$greeting}, Tunde");
+})->with([
+    // Lagos is UTC+1.
+    'morning' => ['07:30', 'Good morning'],
+    'afternoon' => ['12:30', 'Good afternoon'],
+    'evening' => ['17:30', 'Good evening'],
+]);
+
+it('shows turnover against the small-company threshold for the current financial year', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 10:00', 'Africa/Lagos'));
+    config(['tax.small_company.turnover_threshold_kobo' => 100_000_000_00]);
+    $user = User::factory()->create();
+    $business = Business::factory()->withMember($user)->create(['financial_year_start_month' => 4]);
+
+    $this->actingAs($user)
+        ->get(route('businesses.overview', $business))
+        ->assertSee('Apr 2026 – Mar 2027')
+        ->assertSee('of the ₦100,000,000 small-company threshold')
+        ->assertSee('Not tracked yet');
+});
+
+it('tells professional services firms they cannot claim the exemption', function () {
+    $user = User::factory()->create();
+    $business = Business::factory()->withMember($user)->create(['is_professional_services' => true]);
+
+    $this->actingAs($user)
+        ->get(route('businesses.overview', $business))
+        ->assertSee('Professional services firms can’t claim the small-company exemption', escape: false)
+        ->assertDontSee('small-company threshold');
+});
+
+it('shows the owner the team with pending invitations and an invite button', function () {
+    $owner = User::factory()->create(['name' => 'Tunde Bakare']);
+    $business = Business::factory()->withMember($owner)->create();
+    $business->users()->attach(User::factory()->create(['name' => 'Amaka Obi']), ['role' => BusinessRole::Staff]);
+    BusinessInvitation::factory()->for($business)->create();
+
+    $this->actingAs($owner)
+        ->get(route('businesses.overview', $business))
+        ->assertSee('2 members')
+        ->assertSee('1 invite pending')
+        ->assertSee('Amaka Obi')
+        ->assertSee('Invite teammate');
+});
+
+it('does not show staff the invite button or pending invitations', function () {
+    $staff = User::factory()->create();
+    $business = Business::factory()->withMember(User::factory()->create())->create();
+    $business->users()->attach($staff, ['role' => BusinessRole::Staff]);
+    BusinessInvitation::factory()->for($business)->create();
+
+    $this->actingAs($staff)
+        ->get(route('businesses.overview', $business))
+        ->assertSee('2 members')
+        ->assertDontSee('invite pending')
+        ->assertDontSee('Invite teammate');
+});
+
+it('marks the invite step done once the owner has invited someone', function () {
+    $owner = User::factory()->create();
+    $business = Business::factory()->withMember($owner)->create();
+
+    $this->actingAs($owner)->get(route('businesses.overview', $business))
+        ->assertSee('Bring in staff to confirm payments, or your accountant.')
+        ->assertSee('2/5');
+
+    BusinessInvitation::factory()->for($business)->create();
+
+    $this->actingAs($owner)->get(route('businesses.overview', $business))
+        ->assertSee('Your team is on its way.')
+        ->assertSee('3/5');
+});

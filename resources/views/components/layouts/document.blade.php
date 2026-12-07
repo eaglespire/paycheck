@@ -10,6 +10,9 @@
 
         <title>{{ $title }} · {{ config('app.name') }}</title>
 
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600,700&display=swap">
+
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body {{ $attributes->class(['h-full font-sans text-gray-950 antialiased']) }}>

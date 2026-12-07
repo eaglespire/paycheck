@@ -8,8 +8,8 @@
             url: @js(route('api.v1.businesses.store')),
             fields: {
                 name: '',
-                type: @js(\App\Enums\BusinessType::Business->value),
-                is_professional_services: false,
+                type: @js($selectedType->value),
+                is_professional_services: @js($selectedType === \App\Enums\BusinessType::Practice),
                 financial_year_start_month: 1,
                 rc_number: '',
                 tin: '',
