@@ -5,6 +5,7 @@ use App\Notifications\Auth\QueuedVerifyEmail;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\Rules\Password;
 
 it('renders the registration form', function () {
     $this->get(route('register'))
@@ -71,6 +72,21 @@ it('rejects an email address that is already registered', function () {
     ])->assertSessionHasErrors(['email' => 'The email has already been taken.']);
 
     expect(User::count())->toBe(1);
+});
+
+it('applies the app-wide default password rules', function () {
+    Password::defaults(fn () => Password::min(12)->symbols());
+
+    $this->post(route('register'), [
+        'name' => 'Bisi Adeyemi',
+        'email' => 'bisi@example.com',
+        'password' => 'shortpass',
+        'password_confirmation' => 'shortpass',
+    ])
+        ->assertSessionHasErrors(['password' => 'The password field must be at least 12 characters.'])
+        ->assertSessionHasErrors(['password' => 'The password field must contain at least one symbol.']);
+
+    $this->assertDatabaseEmpty('users');
 });
 
 it('rejects a password confirmation that does not match', function () {

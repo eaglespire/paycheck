@@ -4,7 +4,7 @@
 
         <x-form.input name="name" :label="__('Full name')" placeholder="Bisi Adeyemi" required autocomplete="name" autofocus />
         <x-form.input name="email" type="email" :label="__('Work email')" placeholder="you@business.com" required autocomplete="email" />
-        <x-form.input name="password" type="password" :label="__('Password')" :placeholder="__('At least 8 characters')" required autocomplete="new-password" />
+        <x-form.input name="password" type="password" :label="__('Password')" required autocomplete="new-password" />
         <x-form.input name="password_confirmation" type="password" :label="__('Confirm password')" required autocomplete="new-password" />
 
         <x-form.button class="mt-1">{{ __('Create account') }}</x-form.button>

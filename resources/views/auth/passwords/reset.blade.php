@@ -1,4 +1,4 @@
-<x-layouts.guest :title="__('Choose a new password')" :description="__('Use at least 8 characters. You will be logged in straight after.')">
+<x-layouts.guest :title="__('Choose a new password')" :description="__('Pick a strong password. You will be logged in straight after.')">
     <form method="POST" action="{{ route('password.update') }}" class="flex flex-col gap-5">
         @csrf
 
