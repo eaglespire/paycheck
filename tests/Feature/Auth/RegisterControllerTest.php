@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\VerifyEmail;
+use App\Notifications\Auth\QueuedVerifyEmail;
+use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 it('renders the registration form', function () {
     $this->get(route('register'))
@@ -28,7 +30,23 @@ it('creates an unverified user, emails a verification link and logs them in', fu
         ->hasVerifiedEmail()->toBeFalse();
 
     $this->assertAuthenticatedAs($user);
-    Notification::assertSentTo($user, VerifyEmail::class);
+    Notification::assertSentTo($user, QueuedVerifyEmail::class);
+});
+
+it('queues the verification email instead of sending it during the request', function () {
+    Queue::fake();
+
+    $this->post(route('register'), [
+        'name' => 'Bisi Adeyemi',
+        'email' => 'bisi@example.com',
+        'password' => 'secret-password',
+        'password_confirmation' => 'secret-password',
+    ]);
+
+    Queue::assertPushed(
+        SendQueuedNotifications::class,
+        fn (SendQueuedNotifications $job) => $job->notification instanceof QueuedVerifyEmail,
+    );
 });
 
 it('requires a name, email and password', function () {
