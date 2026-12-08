@@ -21,6 +21,9 @@
     <nav class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-3 py-5" aria-label="{{ __('Main') }}">
         <x-nav.link icon="home" :href="$overviewUrl" :active="request()->routeIs('dashboard', 'businesses.overview')">{{ __('Overview') }}</x-nav.link>
         @if ($business)
+            @can('viewClients', $business)
+                <x-nav.link icon="briefcase" :href="route('businesses.clients', $business)" :active="request()->routeIs('businesses.clients')">{{ __('Clients') }}</x-nav.link>
+            @endcan
             <x-nav.link icon="users" :href="route('businesses.team', $business)" :active="request()->routeIs('businesses.team')">{{ __('Team') }}</x-nav.link>
             <x-nav.link icon="building-library" :href="route('businesses.bank-accounts', $business)" :active="request()->routeIs('businesses.bank-accounts')">{{ __('Bank accounts') }}</x-nav.link>
             @can('viewActivity', $business)

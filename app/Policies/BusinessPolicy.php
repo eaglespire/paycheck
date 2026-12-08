@@ -91,6 +91,38 @@ class BusinessPolicy
     }
 
     /**
+     * Any member of an accounting practice can see its clients.
+     */
+    public function viewClients(User $user, Business $business): Response
+    {
+        if ($user->roleIn($business) === null) {
+            return Response::denyAsNotFound();
+        }
+
+        return $business->isPractice()
+            ? Response::allow()
+            : Response::deny(__('Only accounting firms have clients.'));
+    }
+
+    /**
+     * Only the owner of an accounting practice can add or remove clients.
+     */
+    public function manageClients(User $user, Business $business): Response
+    {
+        $canView = $this->viewClients($user, $business);
+
+        return $canView->allowed() ? $this->ownerOnly($user, $business) : $canView;
+    }
+
+    /**
+     * Only the owner can stop an accounting practice working on the business.
+     */
+    public function removePractice(User $user, Business $business): Response
+    {
+        return $this->ownerOnly($user, $business);
+    }
+
+    /**
      * Any member except the owner can leave. The business would be left
      * without anyone in charge otherwise.
      */

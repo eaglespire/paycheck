@@ -26,7 +26,11 @@ class BusinessResource extends JsonResource
             'tin' => $this->tin,
             'is_professional_services' => $this->is_professional_services,
             'financial_year_start_month' => $this->financial_year_start_month,
-            'role' => $this->whenPivotLoadedAs('membership', 'business_user', fn () => $this->membership?->role->value),
+            'role' => $this->membership?->role->value ?? $request->user()?->roleIn($this->resource)?->value,
+            'practice' => $this->whenLoaded('practice', fn () => $this->practice === null ? null : [
+                'id' => $this->practice->ulid,
+                'name' => $this->practice->name,
+            ]),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

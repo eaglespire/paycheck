@@ -5,10 +5,12 @@ use App\Http\Controllers\Api\V1\ActivityController;
 use App\Http\Controllers\Api\V1\BankAccountController;
 use App\Http\Controllers\Api\V1\BankController;
 use App\Http\Controllers\Api\V1\BusinessController;
+use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\InvitationController;
 use App\Http\Controllers\Api\V1\MemberController;
 use App\Http\Controllers\Api\V1\PlanController;
+use App\Http\Controllers\Api\V1\PracticeController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
@@ -57,6 +59,15 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
 
                 Route::get('activity', ActivityController::class)->name('activity.index');
+
+                Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
+                Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
+                Route::delete('clients/{client}', [ClientController::class, 'destroy'])
+                    ->middleware('throttle:6,1')
+                    ->name('clients.destroy');
+                Route::delete('practice', [PracticeController::class, 'destroy'])
+                    ->middleware('throttle:6,1')
+                    ->name('practice.destroy');
 
                 Route::prefix('subscription')
                     ->name('subscription.')

@@ -13,7 +13,7 @@
             'type' => BusinessType::Practice,
             'icon' => 'briefcase',
             'title' => __('I’m an accountant or bookkeeper'),
-            'description' => __('Manage your clients’ statements and invoices from one practice account.'),
+            'description' => __('Manage your clients’ statements and invoices from one firm account.'),
             'points' => [__('All your clients in one place'), __('Bulk statement conversion'), __('E-invoicing for every client')],
         ],
     ];

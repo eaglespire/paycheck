@@ -3,7 +3,8 @@
 {{--
     A banner at the top of every business page when the plan needs attention:
     a failed payment, or no plan at all. The owner gets a link to fix it;
-    everyone else is told to ask the owner.
+    everyone else is told to ask the owner. A client covered by its
+    accounting practice's plan never sees it.
 --}}
 
 @use('App\Enums\SubscriptionStatus')
@@ -15,7 +16,7 @@
     $onBillingPage = request()->routeIs('businesses.billing');
 
     $notice = match (true) {
-        $subscription === null => null,
+        $subscription === null, $business->isCoveredByPractice() => null,
         $subscription->status === SubscriptionStatus::PastDue && $subscription->hasAccess() => [
             'tone' => 'error',
             'message' => $canManageBilling
@@ -27,7 +28,9 @@
             'tone' => 'warning',
             'message' => $canManageBilling
                 ? __(':business is read-only: you can view and export everything, but not add anything new.', ['business' => $business->name])
-                : __(':business is read-only until the owner chooses a plan.', ['business' => $business->name]),
+                : ($business->practice
+                    ? __(':business is read-only until :practice renews its plan or the owner chooses one.', ['business' => $business->name, 'practice' => $business->practice->name])
+                    : __(':business is read-only until the owner chooses a plan.', ['business' => $business->name])),
             'action' => __('Choose a plan'),
         ],
         default => null,

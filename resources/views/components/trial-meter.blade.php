@@ -1,6 +1,6 @@
 @props(['business'])
 
-{{-- A small card in the sidebar counting down the free trial. --}}
+{{-- A small card in the sidebar counting down the free trial. Hidden when an accounting practice's plan covers the business. --}}
 
 @use('App\Enums\SubscriptionStatus')
 
@@ -11,7 +11,7 @@
     $canManageBilling = auth()->user()?->can('manageBilling', $business) ?? false;
 @endphp
 
-@if ($subscription?->status === SubscriptionStatus::Trialing && $subscription->hasAccess() && $daysLeft !== null)
+@if ($subscription?->status === SubscriptionStatus::Trialing && $subscription->hasAccess() && $daysLeft !== null && ! $business->isCoveredByPractice())
     <div {{ $attributes->merge(['class' => 'flex flex-col gap-2.5 rounded-xl bg-white p-3.5 shadow-xs ring-1 ring-gray-200/80']) }}>
         <div class="flex items-center justify-between gap-2">
             <p class="flex items-center gap-1.5 text-xs font-semibold text-gray-950">

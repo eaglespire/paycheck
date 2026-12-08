@@ -10,6 +10,8 @@
         || ($status === SubscriptionStatus::Cancelled && $hasPaidTimeLeft);
     $periodEnds = Subscription::formatDate($subscription->current_period_ends_at);
     $notice = session('billingNotice');
+    $isCoveredByPractice = $business->isCoveredByPractice();
+    $isCoveredOnly = $isCoveredByPractice && ! $subscription->hasAccess();
 
     $trialDays = config()->integer('billing.trial_days');
     $trialDaysLeft = $subscription->trialDaysLeft();
@@ -32,6 +34,7 @@
         $status === SubscriptionStatus::Active => ['label' => __('Active'), 'classes' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20', 'dot' => 'bg-emerald-500'],
         $status === SubscriptionStatus::PastDue => ['label' => __('Payment failed'), 'classes' => 'bg-red-50 text-red-700 ring-red-600/20', 'dot' => 'bg-red-500'],
         $status === SubscriptionStatus::Cancelled && $hasPaidTimeLeft => ['label' => __('Cancelled'), 'classes' => 'bg-gray-100 text-gray-700 ring-gray-300', 'dot' => 'bg-gray-400'],
+        $isCoveredOnly => ['label' => __('Paid by your accountant'), 'classes' => 'bg-brand-50 text-brand-700 ring-brand-600/20', 'dot' => 'bg-brand-500'],
         default => ['label' => __('No plan'), 'classes' => 'bg-amber-50 text-amber-800 ring-amber-600/20', 'dot' => 'bg-amber-500'],
     };
 @endphp
@@ -53,6 +56,16 @@
             </div>
         @endif
 
+        @if ($isCoveredByPractice && ! $isCoveredOnly)
+            <div role="status" class="flex items-start gap-3 rounded-xl bg-brand-50 px-4 py-3.5 text-sm text-brand-900 ring-1 ring-brand-600/15">
+                <x-icon name="briefcase" class="mt-px size-5 text-brand-600" />
+                <p>
+                    <span class="font-semibold">{{ __(':practice also pays for this business.', ['practice' => $business->practice->name]) }}</span>
+                    {{ __('You don’t need your own plan while they keep your books, so you could cancel it below.') }}
+                </p>
+            </div>
+        @endif
+
         {{-- Current plan --}}
         <section class="overflow-hidden rounded-2xl bg-white shadow-xs ring-1 ring-gray-200" aria-labelledby="current-plan">
             <div class="flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:items-start md:justify-between">
@@ -60,13 +73,14 @@
                     <span @class([
                         'grid size-12 shrink-0 place-items-center rounded-xl ring-1',
                         'bg-red-50 text-red-600 ring-red-100' => $status === SubscriptionStatus::PastDue,
-                        'bg-amber-50 text-amber-600 ring-amber-100' => ! $isOnPaidPlan && $status !== SubscriptionStatus::Trialing,
-                        'bg-brand-50 text-brand-700 ring-brand-600/15' => $isOnPaidPlan && $status !== SubscriptionStatus::PastDue || $status === SubscriptionStatus::Trialing,
+                        'bg-amber-50 text-amber-600 ring-amber-100' => ! $isOnPaidPlan && $status !== SubscriptionStatus::Trialing && ! $isCoveredOnly,
+                        'bg-brand-50 text-brand-700 ring-brand-600/15' => $isOnPaidPlan && $status !== SubscriptionStatus::PastDue || $status === SubscriptionStatus::Trialing || $isCoveredOnly,
                     ])>
                         <x-icon :name="match (true) {
                             $status === SubscriptionStatus::Trialing => 'sparkles',
                             $status === SubscriptionStatus::PastDue => 'exclamation-triangle',
                             $isOnPaidPlan => 'credit-card',
+                            $isCoveredOnly => 'briefcase',
                             default => 'lock-closed',
                         }" class="size-6" />
                     </span>
@@ -87,6 +101,9 @@
                                     @break
                                 @case($isOnPaidPlan)
                                     {{ __(':plan plan', ['plan' => $subscription->plan->label()]) }}
+                                    @break
+                                @case($isCoveredOnly)
+                                    {{ __('Covered by :practice', ['practice' => $business->practice->name]) }}
                                     @break
                                 @default
                                     {{ __('No active plan') }}
@@ -109,6 +126,9 @@
                                     @break
                                 @case($status === SubscriptionStatus::Cancelled && $hasPaidTimeLeft)
                                     {{ __('You keep full access until :date. After that, you can still view and export everything.', ['date' => $periodEnds]) }}
+                                    @break
+                                @case($isCoveredOnly)
+                                    {{ __('Your accounting firm pays for :business while they keep your books, so everyone here has full access. If you’d rather pay for Paycheck yourself, choose a plan below.', ['business' => $business->name]) }}
                                     @break
                                 @default
                                     {{ __('You can view and export everything in :business, but not add anything new. Choose a plan to pick up where you left off.', ['business' => $business->name]) }}

@@ -26,27 +26,37 @@
         x-transition.origin.top
         class="absolute inset-x-0 z-20 mt-2 rounded-xl bg-white p-1.5 shadow-lg ring-1 ring-gray-200"
     >
-        <p class="px-2.5 pt-1.5 pb-1 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Your businesses') }}</p>
+        <div class="max-h-80 overflow-y-auto">
+            @php
+                $groups = collect([__('Your businesses') => $businesses])
+                    ->merge($clientGroups->mapWithKeys(fn ($clients, $practiceName) => [__('Clients of :practice', ['practice' => $practiceName]) => $clients]))
+                    ->filter(fn ($group) => $group->isNotEmpty());
+            @endphp
 
-        <ul class="max-h-64 overflow-y-auto">
-            @foreach ($businesses as $business)
-                <li>
-                    <a
-                        href="{{ route('businesses.overview', $business) }}"
-                        @if ($business->is($current)) aria-current="page" @endif
-                        class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-gray-50"
-                    >
-                        <span class="grid size-6 shrink-0 place-items-center rounded-md bg-gray-100 text-xs font-semibold text-gray-600">
-                            {{ \Illuminate\Support\Str::of($business->name)->substr(0, 1)->upper() }}
-                        </span>
-                        <span class="min-w-0 flex-1 truncate font-medium text-gray-800">{{ $business->name }}</span>
-                        @if ($business->is($current))
-                            <x-icon name="check" class="size-4 text-brand-700" stroke-width="2" />
-                        @endif
-                    </a>
-                </li>
+            @foreach ($groups as $heading => $group)
+                <p @class(['px-2.5 pt-1.5 pb-1 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase', 'mt-1 border-t border-gray-100 pt-2.5' => ! $loop->first])>{{ $heading }}</p>
+
+                <ul>
+                    @foreach ($group as $business)
+                        <li>
+                            <a
+                                href="{{ route('businesses.overview', $business) }}"
+                                @if ($business->is($current)) aria-current="page" @endif
+                                class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm hover:bg-gray-50"
+                            >
+                                <span class="grid size-6 shrink-0 place-items-center rounded-md bg-gray-100 text-xs font-semibold text-gray-600">
+                                    {{ \Illuminate\Support\Str::of($business->name)->substr(0, 1)->upper() }}
+                                </span>
+                                <span class="min-w-0 flex-1 truncate font-medium text-gray-800">{{ $business->name }}</span>
+                                @if ($business->is($current))
+                                    <x-icon name="check" class="size-4 text-brand-700" stroke-width="2" />
+                                @endif
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
             @endforeach
-        </ul>
+        </div>
 
         <div class="mt-1 border-t border-gray-100 pt-1">
             <a href="{{ route('businesses.create') }}" class="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">

@@ -364,6 +364,92 @@
             @endif
         </section>
 
+        {{-- Accounting firm --}}
+        @if ($practice)
+            <section x-data="{ removingPractice: false }" @keydown.escape.window="removingPractice = false" class="overflow-hidden rounded-2xl bg-white shadow-xs ring-1 ring-gray-200">
+                <div class="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-amber-600/15">
+                            <x-icon name="briefcase" class="size-5" />
+                        </span>
+                        <div class="min-w-0">
+                            <p class="text-xs font-medium text-gray-500">{{ __('Accounting firm') }}</p>
+                            <h2 class="truncate text-base font-semibold text-gray-950">{{ $practice->name }}</h2>
+                        </div>
+                    </div>
+
+                    @if ($canRemovePractice)
+                        <button type="button" @click="removingPractice = true" class="{{ $subtleButton }} self-start hover:text-red-600! sm:self-auto">{{ __('Remove firm') }}</button>
+                    @endif
+                </div>
+
+                <div class="border-t border-gray-100 px-5 py-4">
+                    <p class="text-sm text-gray-600">
+                        {{ trans_choice(
+                            '{1} :count person at :practice can work here as your accountant.|[2,*] :count people at :practice can work here as your accountants.',
+                            $practiceMembers->count(),
+                            ['practice' => $practice->name],
+                        ) }}
+                        @if ($business->practice_linked_at)
+                            <span class="text-gray-500">{{ __('Since :date.', ['date' => $business->practice_linked_at->setTimezone(config('app.display_timezone'))->translatedFormat('j F Y')]) }}</span>
+                        @endif
+                    </p>
+
+                    <ul class="mt-3 flex flex-wrap gap-2">
+                        @foreach ($practiceMembers as $practiceMember)
+                            <li class="flex items-center gap-2 rounded-full bg-gray-50 py-1 pr-3 pl-1 ring-1 ring-gray-200">
+                                <x-avatar :user="$practiceMember" class="size-6! text-[0.55rem]!" />
+                                <span class="text-sm font-medium text-gray-800">{{ $practiceMember->name }}</span>
+                                @if ($practiceMember->is($currentUser))
+                                    <span class="text-xs text-gray-500">{{ __('(you)') }}</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+
+                @if ($canRemovePractice)
+                    <x-dialog show="removingPractice" :label="__('Remove :practice', ['practice' => $practice->name])">
+                        <form
+                            x-data="apiForm({
+                                url: @js(route('api.v1.businesses.practice.destroy', $business)),
+                                method: 'DELETE',
+                                fields: { password: '' },
+                                flash: @js(__(':practice no longer has access.', ['practice' => $practice->name])),
+                            })"
+                            x-init="$watch('removingPractice', (open) => open ? $nextTick(() => $refs.practicePassword.focus()) : (form.password = '', errors = {}, message = ''))"
+                            @submit.prevent="submit"
+                            novalidate
+                        >
+                            <div class="flex flex-col gap-5 p-6">
+                                <div class="flex items-start gap-4">
+                                    <span class="grid size-10 shrink-0 place-items-center rounded-full bg-red-50 text-red-600 ring-1 ring-red-100">
+                                        <x-icon name="briefcase" class="size-5" />
+                                    </span>
+                                    <div class="flex flex-col gap-1">
+                                        <h2 class="text-base font-semibold text-gray-950">{{ __('Remove :practice?', ['practice' => $practice->name]) }}</h2>
+                                        <p class="text-sm leading-relaxed text-gray-500">
+                                            {{ __('Their people lose access straight away, and this business is no longer covered by their plan. Anyone you invited yourself keeps their access.') }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <x-form.input name="password" type="password" model="form.password" :label="__('Enter your password to confirm')" autocomplete="current-password" x-ref="practicePassword" />
+                                <p x-cloak x-show="message" x-text="message" class="-mt-3 text-sm text-red-600" role="alert"></p>
+                            </div>
+
+                            <div class="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50/70 px-6 py-4 sm:flex-row sm:justify-end">
+                                <button type="button" @click="removingPractice = false" class="{{ $secondaryButton }}">{{ __('Keep firm') }}</button>
+                                <button type="submit" :disabled="submitting" class="{{ $dangerButton }} h-10! px-4!">
+                                    <span x-text="submitting ? @js(__('Removing…')) : @js(__('Remove firm'))">{{ __('Remove firm') }}</span>
+                                </button>
+                            </div>
+                        </form>
+                    </x-dialog>
+                @endif
+            </section>
+        @endif
+
         @if (! $canManageMembers && $owner)
             <div class="flex items-start gap-3 rounded-2xl bg-gray-50 px-5 py-4 ring-1 ring-gray-200/70">
                 <x-icon name="information-circle" class="mt-px size-5 text-gray-400" />

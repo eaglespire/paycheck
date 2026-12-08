@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\BillingCallbackController;
 use App\Http\Controllers\Web\BillingController;
 use App\Http\Controllers\Web\BusinessController;
 use App\Http\Controllers\Web\BusinessOverviewController;
+use App\Http\Controllers\Web\ClientController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\TeamController;
@@ -33,5 +34,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('b/{business}/bank-accounts', BankAccountController::class)->name('businesses.bank-accounts');
         Route::get('b/{business}/activity', ActivityController::class)->name('businesses.activity');
         Route::get('b/{business}/billing', BillingController::class)->name('businesses.billing');
+        Route::get('b/{business}/clients', ClientController::class)->name('businesses.clients');
     });
 });

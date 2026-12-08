@@ -25,6 +25,11 @@ enum AuditEvent: string
     case BankAccountRenamed = 'bank_account.renamed';
     case BankAccountRemoved = 'bank_account.removed';
 
+    case ClientAdded = 'practice.client_added';
+    case ClientRemoved = 'practice.client_removed';
+    case PracticeLinked = 'practice.linked';
+    case PracticeRemoved = 'practice.removed';
+
     case SubscriptionStarted = 'subscription.started';
     case SubscriptionRenewed = 'subscription.renewed';
     case SubscriptionPaymentFailed = 'subscription.payment_failed';
@@ -67,6 +72,11 @@ enum AuditEvent: string
             self::BankAccountRenamed => __(':actor renamed :account from “:from” to “:to”', ['actor' => $actor, 'account' => $value('label'), 'from' => $value('from'), 'to' => $value('to')]),
             self::BankAccountRemoved => __(':actor removed :account', ['actor' => $actor, 'account' => $value('label')]),
 
+            self::ClientAdded => __(':actor added :client as a client', ['actor' => $actor, 'client' => $value('label')]),
+            self::ClientRemoved => __(':actor stopped managing :client', ['actor' => $actor, 'client' => $value('label')]),
+            self::PracticeLinked => __(':actor made :practice the accountant for this business', ['actor' => $actor, 'practice' => $value('label')]),
+            self::PracticeRemoved => __(':actor removed :practice as the accountant', ['actor' => $actor, 'practice' => $value('label')]),
+
             self::SubscriptionStarted => __(':actor subscribed to the :plan plan for :amount a month', ['actor' => $actor, 'plan' => $value('plan'), 'amount' => $value('amount')]),
             self::SubscriptionRenewed => __('The :plan plan renewed for :amount', ['plan' => $value('plan'), 'amount' => $value('amount')]),
             self::SubscriptionPaymentFailed => __('A :amount payment for the :plan plan failed', ['plan' => $value('plan'), 'amount' => $value('amount')]),
@@ -97,6 +107,7 @@ enum AuditEvent: string
             self::InvitationSent, self::InvitationResent, self::InvitationCancelled => 'envelope',
             self::MemberJoined, self::MemberRoleChanged, self::MemberRemoved, self::MemberLeft => 'users',
             self::BankAccountAdded, self::BankAccountRestored, self::BankAccountRenamed, self::BankAccountRemoved => 'building-library',
+            self::ClientAdded, self::ClientRemoved, self::PracticeLinked, self::PracticeRemoved => 'briefcase',
             self::SubscriptionStarted, self::SubscriptionRenewed, self::SubscriptionPaymentFailed, self::SubscriptionPlanChangeScheduled,
             self::SubscriptionPlanChanged, self::SubscriptionCancelled, self::SubscriptionResumed, self::SubscriptionExpired => 'banknotes',
             default => 'lock-closed',

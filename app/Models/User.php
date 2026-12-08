@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Enums\BusinessRole;
+use App\Enums\BusinessType;
 use App\Notifications\Auth\QueuedResetPassword;
 use App\Notifications\Auth\QueuedVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -69,15 +71,47 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Get the user's role in the given business, or null if they are not a member.
+     * Get the user's role in the given business, or null if they have no access.
+     *
+     * Members of the accounting practice that manages a business work in it
+     * as its accountant. Someone who is also a member directly keeps their own
+     * role when it is higher.
      */
     public function roleIn(Business $business): ?BusinessRole
     {
-        return $this->businesses()
+        $directRole = $this->businesses()
             ->whereKey($business->getKey())
             ->first()
             ?->membership
             ?->role;
+
+        if (in_array($directRole, [BusinessRole::Owner, BusinessRole::Accountant], true)) {
+            return $directRole;
+        }
+
+        return $this->isInPracticeOf($business) ? BusinessRole::Accountant : $directRole;
+    }
+
+    /**
+     * Determine whether the user belongs to the accounting practice that manages the business.
+     */
+    public function isInPracticeOf(Business $business): bool
+    {
+        return $business->practice_id !== null
+            && $this->businesses()->whereKey($business->practice_id)->exists();
+    }
+
+    /**
+     * Get the client businesses the user can work in through the accounting
+     * practices they belong to.
+     *
+     * @return Builder<Business>
+     */
+    public function practiceClients(): Builder
+    {
+        return Business::query()->whereIn('practice_id', $this->businesses()
+            ->where('businesses.type', BusinessType::Practice)
+            ->select('businesses.id'));
     }
 
     /**

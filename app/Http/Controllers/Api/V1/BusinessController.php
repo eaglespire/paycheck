@@ -44,7 +44,8 @@ class BusinessController extends Controller
     }
 
     /**
-     * Show a business the signed-in user belongs to.
+     * Show a business the signed-in user works in, as a member or through
+     * the accounting practice that manages it.
      */
     public function show(Request $request, Business $business): BusinessResource
     {
@@ -54,12 +55,13 @@ class BusinessController extends Controller
     }
 
     /**
-     * Load the business through the user's memberships so the role is included.
+     * Load the business through the user's memberships when they have one, so
+     * the role comes from it; otherwise the resource works the role out.
      */
     private function showForUser(Request $request, Business $business): BusinessResource
     {
-        return new BusinessResource(
-            $request->user()->businesses()->whereKey($business->getKey())->sole()
-        );
+        $business = $request->user()->businesses()->whereKey($business->getKey())->first() ?? $business;
+
+        return new BusinessResource($business->load('practice'));
     }
 }

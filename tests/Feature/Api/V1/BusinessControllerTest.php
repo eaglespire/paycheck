@@ -59,6 +59,7 @@ describe('store', function () {
                 'is_professional_services' => false,
                 'financial_year_start_month' => 4,
                 'role' => 'owner',
+                'practice' => null,
                 'created_at' => $business->created_at->toIso8601String(),
             ],
         ]);

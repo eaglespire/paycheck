@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\BusinessFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -28,10 +29,13 @@ use Illuminate\Support\Carbon;
  * @property bool $is_professional_services
  * @property int $financial_year_start_month
  * @property int|null $practice_id
+ * @property Carbon|null $practice_linked_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read Membership|null $membership
+ * @property-read Business|null $practice
+ * @property-read Subscription|null $subscription
  */
 #[Fillable(['type', 'name', 'rc_number', 'tin', 'is_professional_services', 'financial_year_start_month'])]
 class Business extends Model
@@ -70,6 +74,7 @@ class Business extends Model
             'type' => BusinessType::class,
             'is_professional_services' => 'boolean',
             'financial_year_start_month' => 'integer',
+            'practice_linked_at' => 'datetime',
         ];
     }
 
@@ -149,6 +154,41 @@ class Business extends Model
     }
 
     /**
+     * Determine whether this is an accounting practice, which can manage client businesses.
+     */
+    public function isPractice(): bool
+    {
+        return $this->type === BusinessType::Practice;
+    }
+
+    /**
+     * Determine whether the business's access is paid for by the accounting
+     * practice that manages it, because the practice's own trial or plan is running.
+     */
+    public function isCoveredByPractice(): bool
+    {
+        return $this->practice?->subscription?->hasAccess() ?? false;
+    }
+
+    /**
+     * Get a practice's clients for listing, by name, with what's needed to
+     * show their owner and plan without a query per client.
+     *
+     * @return Collection<int, Business>
+     */
+    public static function forClientList(Business $practice): Collection
+    {
+        $practice->loadMissing('subscription');
+
+        return $practice->clients()
+            ->with(['subscription', 'users' => fn (BelongsToMany $query) => $query->wherePivot('role', BusinessRole::Owner)])
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->each(fn (Business $client) => $client->setRelation('practice', $practice));
+    }
+
+    /**
      * Get the client businesses managed by this accounting practice.
      *
      * @return HasMany<Business, $this>
@@ -183,6 +223,10 @@ class Business extends Model
      */
     public function owner(): ?User
     {
+        if ($this->relationLoaded('users')) {
+            return $this->users->first(fn (User $user): bool => $user->membership?->role === BusinessRole::Owner);
+        }
+
         return $this->users()->wherePivot('role', BusinessRole::Owner)->first();
     }
 
@@ -208,12 +252,13 @@ class Business extends Model
     }
 
     /**
-     * Determine whether the business can add new work. Without a subscription
-     * that allows it, the business is read-only: it can view and export only.
+     * Determine whether the business can add new work: its own trial or plan
+     * allows it, or the accounting practice that manages it pays. Otherwise
+     * the business is read-only: it can view and export only.
      */
     public function hasActiveSubscription(): bool
     {
-        return $this->subscription?->hasAccess() ?? false;
+        return ($this->subscription?->hasAccess() ?? false) || $this->isCoveredByPractice();
     }
 
     /**

@@ -14,7 +14,7 @@ enum BusinessType: string
     {
         return match ($this) {
             self::Business => __('Business'),
-            self::Practice => __('Accounting practice'),
+            self::Practice => __('Accounting firm'),
         };
     }
 

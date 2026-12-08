@@ -1,0 +1,265 @@
+# Paycheck guide
+
+How to run, try and look after the app. It is updated whenever a feature is added, so it should match the code on this branch.
+
+**Contents**
+
+1. [Running it locally](#1-running-it-locally)
+2. [Paystack](#2-paystack)
+3. [Commands and the schedule](#3-commands-and-the-schedule)
+4. [What's built so far](#4-whats-built-so-far)
+5. [Settings you can change](#5-settings-you-can-change)
+6. [The API](#6-the-api)
+7. [Tests and code checks](#7-tests-and-code-checks)
+8. [Before going live](#8-before-going-live)
+9. [Known gaps and open questions](#9-known-gaps-and-open-questions)
+
+---
+
+## 1. Running it locally
+
+**Stack:** Laravel 13 on PHP 8.3, MySQL, Tailwind 4 with Alpine, served by Laravel Herd at <http://paycheck.test>.
+
+### First time
+
+```bash
+composer run setup        # installs packages, creates .env, migrates, builds assets
+php artisan banks:sync    # loads the bank list from Paystack (needs the Paystack key)
+php artisan billing:sync-plans   # creates the subscription plans on Paystack (see section 2)
+```
+
+Herd serves the site, so there's no need for `php artisan serve`.
+
+### Every day
+
+```bash
+composer run dev
+```
+
+This runs the queue worker, the log viewer and the Vite dev server together. **Keep it running.** Emails (invitations, trial reminders, failed payments) and all Paystack webhook handling go through the queue, so nothing happens without it. If the page looks unstyled or says "Unable to locate file in Vite manifest", the Vite part isn't running.
+
+`composer run dev` does **not** run the scheduler. To try scheduled jobs, run the command by hand (section 3) or leave `php artisan schedule:work` running in another terminal.
+
+### Email
+
+Mail goes out over the SMTP settings in `.env`. Point them at a test inbox such as Mailtrap or Herd Pro's mail catcher, so no real person is emailed while testing.
+
+### A public URL
+
+Paystack can't reach `paycheck.test`. To receive webhooks locally, expose the site with a tunnel (`herd share`, or ngrok) and set `APP_URL` to that address while testing. Set it back afterwards, or links in emails will point at the tunnel.
+
+### Two databases
+
+| Database | Used by |
+| --- | --- |
+| `paycheck` | The app you click around in |
+| `paycheck_testing` | The test suite only (set in `phpunit.xml`); tests wipe it |
+
+---
+
+## 2. Paystack
+
+Paystack is used for three things: the bank list, checking the name on a bank account, and subscriptions.
+
+### Keys: the rules
+
+- Keys live **only** in `.env`, which git ignores. Never commit them, paste them into chat, or print them.
+- Use **test keys** (`sk_test_…`, `pk_test_…`) locally.
+- **Live keys** go only into the production server's environment variables.
+- `.env.example` holds empty placeholders only.
+- Tests never use your keys: `phpunit.xml` sets fake ones, and every test blocks real HTTP calls.
+
+### Test-mode limits
+
+- **Account name checks:** test keys allow only **3 real name lookups a day**. After that Paystack answers "daily limit exceeded"; the app shows the account as "couldn't check" and still lets you add it. Paystack's test bank code `001` doesn't count against the limit.
+- **Test card for checkout** (from Paystack's docs): `4084 0840 8408 4081`, any future expiry, CVV `408`. If asked, the PIN is `0000` and the OTP is `123456`.
+
+### Subscriptions: setup
+
+1. **Create the plans on Paystack:** `php artisan billing:sync-plans`. Run it once, and again whenever a price in `config/plans.php` changes or VAT is switched on. It only creates plans that are missing, so running it twice is harmless. Test and live plans are kept apart automatically, based on the key.
+2. **Keep the queue running** (`composer run dev`). Webhooks and setting up renewals are handled in the background.
+3. **Add the webhook URL** in the Paystack dashboard (Settings → API Keys & Webhooks): `https://<your public URL>/api/webhooks/paystack`.
+
+Without the webhook, checkout still works, because the page Paystack sends you back to confirms the payment. You won't get renewals, failed-payment notices or cancellations made on Paystack's side. The daily `billing:check` catches up on missed renewals, but only after half a day.
+
+### How a payment flows
+
+1. The owner picks a plan on the Billing page and goes to Paystack's checkout.
+2. When they return (`/billing/callback`), or when the `charge.success` webhook arrives, the app asks Paystack directly whether the payment succeeded. A forged return link can't unlock a plan.
+3. The app then asks Paystack, in the background, to charge the same card every month from the end of the trial or paid month.
+4. Renewals, failures and cancellations arrive as webhooks. Each webhook is checked against its signature, stored once in `paystack_events`, and handled by a queued job.
+
+If a webhook fails to process, its error is saved on the `paystack_events` row (`last_error`) and the job retries.
+
+---
+
+## 3. Commands and the schedule
+
+| Command | What it does | Scheduled |
+| --- | --- | --- |
+| `php artisan banks:sync` | Updates the bank list from Paystack | Mondays 03:00 |
+| `php artisan billing:check` | Sends trial reminders, catches up with Paystack, expires lapsed subscriptions | Daily 06:00 Lagos time |
+| `php artisan billing:sync-plans` | Creates any missing plans on Paystack | Run by hand |
+| `php artisan audit:forget-request-details` | Clears IP addresses and browser details from activity entries over 12 months old | Monthly, 1st at 04:00 |
+
+In production, the schedule needs one cron entry: `* * * * * cd /path/to/app && php artisan schedule:run`.
+
+---
+
+## 4. What's built so far
+
+### Accounts
+
+Sign up, log in, email verification and password reset. Unverified users can't reach the app, except to accept an invitation (accepting one verifies the email). Deleted users are soft deleted, and their email stays taken.
+
+### Businesses and roles
+
+A person can belong to many businesses, and switches between them in the sidebar. A business is either a **Business** (a company that sells things) or an **Accounting firm** (a company of accountants that keeps the books for other businesses, its **clients**). In the code, an accounting firm is called a *practice* (`BusinessType::Practice`, `practice_id`).
+
+| What | Owner | Accountant | Staff |
+| --- | :-: | :-: | :-: |
+| See the business, team and bank accounts | ✓ | ✓ | ✓ |
+| Invite, remove and change roles | ✓ | | |
+| Add, rename and remove bank accounts | ✓ | ✓ | |
+| See the activity log | ✓ | ✓ | |
+| Billing | ✓ | | |
+| Leave the business (needs password) | | ✓ | ✓ |
+
+Someone who isn't a member gets "not found", not "forbidden", so outsiders can't tell a business exists.
+
+**Accounting firms:** everyone in a firm (its owner and staff alike) is an **Accountant** in each of its client businesses, without being invited. If they already have a higher role there (Owner), that wins. The client's own people get nothing in the firm.
+
+### Team and invitations (`/b/{business}/team`)
+
+- The owner invites people by email as Staff or Accountant. Links expire after 7 days. Re-inviting the same address replaces the old link.
+- The owner can resend, cancel, change roles and remove people.
+- Members can leave by confirming their password.
+
+### Clients (`/b/{business}/clients`, accounting firms only)
+
+- The page lists the firm's clients with their owner, the date they became a client, and who pays: **Your plan** (the firm), **Own plan** (the client) or **Read-only** (nobody). Everyone in the firm can see it and open any client.
+- **The firm pays:** a client has full access if either its own plan or the firm's plan is active. A covered client sees no billing banner, and its Billing page says the firm pays.
+- **Add client** (firm owner only) creates a new business for someone not on Paycheck yet. For now the firm's owner becomes its owner; handing ownership to the real owner comes later. The client gets no trial of its own, because the firm covers it.
+- **Remove** (firm owner, on the Clients page) or **Remove firm** (client owner, on the client's Team page) ends the link. Both need a password, are limited to 6 tries a minute, and are logged in both businesses' activity logs. Nothing is deleted.
+- The business switcher lists clients under "Clients of {firm name}".
+- Not built yet: linking a business that's **already** on Paycheck (step 2: the firm sends a request and the owner accepts or declines), and the 10-client limit on the Accountant plan.
+
+To try it: create an Accounting firm from the account menu ("Add a business"), give it a plan (or use its trial), then open **Clients** in the sidebar and add one. Invite a second person to the firm as Staff, and they'll see the client too.
+
+### Bank accounts (`/b/{business}/bank-accounts`)
+
+- Pick a bank from Paystack's full list (with logos and search) and enter the 10-digit account number.
+- The app asks the bank whose name is on the account and shows it before you save. A match shows a **Verified** chip. The check is done again on the server, so it can't be faked. A lookup is remembered for 10 minutes so Paystack isn't asked twice, and each person can do 10 a minute.
+- The bank and account number can't be changed after adding; only the name can.
+- Removing an account keeps its transactions, which still count toward turnover. Adding the same account again restores it.
+
+### Activity log (`/b/{business}/activity`)
+
+- Every change to the business is recorded: team changes, bank accounts, billing and accounting-firm links. Entries can't be edited or deleted.
+- Sign-ins, failed sign-ins, sign-outs and password resets are recorded too, but against the person rather than a business, so they don't appear on this page yet.
+- Only the owner and the accountant can see it. Times are shown in Lagos time.
+- IP addresses and browser details are cleared after 12 months.
+
+### Billing (`/b/{business}/billing`, owner only)
+
+- **Trial:** an owner's **first** business gets a 14-day free trial, with no card needed. Later businesses start without one, and deleted businesses still count. The sidebar shows the days left.
+- **Plans:** Starter ₦7,500 and Business ₦25,000 a month are on sale. Compliance and Accountant show as "Coming soon".
+- **Paying during the trial** starts the paid month when the trial ends, so no free days are lost.
+- **Failed renewal:** the owner is emailed and keeps full access for a **7-day grace period** while Paystack retries. Every member sees a red banner.
+- **Change plan:** takes effect at the next billing date. There's nothing to refund or prorate, and choosing the current plan again undoes a scheduled switch.
+- **Cancel:** needs the owner's password. Access runs to the end of the paid month, and **Resume** is possible until then.
+- **Update card:** opens a Paystack page.
+- **No plan:** the business becomes read-only. Everyone can still view and export, and members see an amber banner. Nothing is ever deleted.
+- **Card data:** only the card's brand, last four digits and expiry are kept. Paystack's card code is encrypted.
+
+| Status | Meaning | Has access? |
+| --- | --- | --- |
+| Free trial | Within the 14 days | Until the trial ends |
+| Active | Paid and renewing | Yes |
+| Payment failed | A renewal failed | Until the grace period ends |
+| Cancelled | Won't renew | Until the paid month ends |
+| Not subscribed | No trial or plan left | No (read-only) |
+
+---
+
+## 5. Settings you can change
+
+Prices, limits and tax rules live in `config/`, not in the code.
+
+| File | What's in it |
+| --- | --- |
+| `config/plans.php` | Plan names, prices (in kobo), features, limits, and which plans are on sale |
+| `config/billing.php` | Trial length (14 days), reminder timing (3 days before), grace period (7 days), VAT switch (off, 7.5%) |
+| `config/tax.php` | Small-company thresholds: ₦100m turnover, ₦250m fixed assets |
+| `config/banks.php` | Our overrides for banks (short names, logos, popular banks), plus name-check limits |
+| `config/businesses.php` | Invitation expiry (7 days) and sending limit (30 an hour) |
+| `config/audit.php` | When IP and browser details are cleared (12 months) |
+| `config/app.php` | `display_timezone`: the timezone people see (Africa/Lagos) |
+
+After changing a price or switching VAT on, run `php artisan billing:sync-plans`. Existing subscribers keep their old price until they change plan.
+
+Money is always stored as whole **kobo** (₦25,000 = `2500000`).
+
+---
+
+## 6. The API
+
+The pages use the same API that the mobile app and outside developers will use.
+
+- **Base URL:** `/api/v1`
+- **Authentication:** Laravel Sanctum. The pages use the login session; other apps use a token.
+- **IDs:** records are identified by their ULID, never by number.
+- **Errors:** validation errors come back as 422, with a message for each field.
+
+| Area | Endpoints |
+| --- | --- |
+| You | `GET user` |
+| Reference | `GET banks`, `GET plans` |
+| Businesses | `GET/POST businesses`, `GET businesses/{business}` (includes `practice`, the accounting firm, when it has one) |
+| Clients | `GET/POST clients`, `DELETE clients/{client}` (password), `DELETE practice` (client side removes its firm, password) |
+| Team | `members` (list, change role, remove), `invitations` (list, send, resend, cancel), `POST invitations/accept` |
+| Bank accounts | `bank-accounts` (list, add, rename, remove), `POST bank-accounts/lookup` |
+| Activity | `GET activity` |
+| Billing | `GET subscription`, `GET subscription/payments`, `POST subscription/checkout`, `/plan`, `/cancel`, `/resume`, `/card-link` |
+| Webhooks | `POST /api/webhooks/paystack` (Paystack only, signature checked) |
+
+Business endpoints are under `/api/v1/businesses/{business}/…`. Run `php artisan route:list --path=api` for the full list.
+
+---
+
+## 7. Tests and code checks
+
+Run these before every commit:
+
+```bash
+php artisan test --compact                                  # the full test suite
+vendor/bin/pint --dirty --format agent                      # formats changed files
+vendor/bin/phpstan analyse --no-progress --memory-limit=1G  # static analysis (must pass)
+```
+
+Run one file with `php artisan test --compact tests/Feature/Services/Billing/CheckoutTest.php`, or filter by name with `--filter="grace period"`.
+
+---
+
+## 8. Before going live
+
+- [ ] Put the **live** Paystack keys into the server's environment variables (never into git).
+- [ ] Run `php artisan billing:sync-plans` on the server to create the live plans.
+- [ ] Add the live webhook URL in Paystack's dashboard: `https://<domain>/api/webhooks/paystack`.
+- [ ] Run a queue worker that stays up (e.g. Supervisor or Laravel Cloud workers).
+- [ ] Add the scheduler cron entry (section 3).
+- [ ] Set up real email sending and the "from" address.
+- [ ] Do one real test-mode payment, renewal and cancellation end to end. The webhook payload shapes come from Paystack's spec and haven't been seen live yet.
+- [ ] Have a Nigerian tax professional review the thresholds in `config/tax.php`.
+
+---
+
+## 9. Known gaps and open questions
+
+- **Read-only isn't enforced yet.** The `subscribed` middleware exists, but no module routes use it, because statements, payments and invoices haven't been built. Add it to their "create" routes as they're built.
+- **Linking an existing business to an accounting firm** (an email request the owner accepts or declines) is the next step. Until then a firm can only add new clients.
+- **Client ownership handover:** clients a firm adds are owned by the firm's owner for now.
+- **Accountant plan limit:** the 10-client limit isn't enforced until that plan goes on sale.
+- **Pay-as-you-go** per statement is planned for StatementIQ (Week 2).
+- **USD accounts:** how USD amounts are stored and converted for turnover is still to decide (Week 2).
+- **Uncategorised credits:** whether to show them as "possible income" in the turnover tracker is still to decide (Week 2).
