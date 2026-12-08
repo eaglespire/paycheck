@@ -4,6 +4,7 @@ use App\Enums\BusinessRole;
 use App\Enums\BusinessType;
 use App\Models\Business;
 use App\Models\User;
+use App\Services\Categories\SeedDefaultCategories;
 
 describe('index', function () {
     it('returns 401 for a guest', function () {
@@ -64,6 +65,18 @@ describe('store', function () {
 
         expect($business->type)->toBe(BusinessType::Business)
             ->and($user->roleIn($business))->toBe(BusinessRole::Owner);
+    });
+
+    it('gives the new business the starter categories', function () {
+        $this->actingAs(User::factory()->create())->postJson(route('api.v1.businesses.store'), [
+            'name' => 'Bakare Logistics Ltd',
+            'type' => 'business',
+            'is_professional_services' => false,
+            'financial_year_start_month' => 1,
+        ])->assertCreated();
+
+        expect(Business::sole()->categories()->pluck('name')->all())
+            ->toEqualCanonicalizing(array_keys(SeedDefaultCategories::DEFAULTS));
     });
 
     it('stores blank registration numbers as null', function () {

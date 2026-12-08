@@ -28,6 +28,17 @@ it('rejects a wrong password', function () {
     $this->assertGuest();
 });
 
+it('rejects a user whose account was deleted, even with the right password', function () {
+    $user = User::factory()->trashed()->create();
+
+    $this->from(route('login'))
+        ->post(route('login'), ['email' => $user->email, 'password' => 'password'])
+        ->assertRedirect(route('login'))
+        ->assertSessionHasErrors(['email' => 'These credentials do not match our records.']);
+
+    $this->assertGuest();
+});
+
 it('locks the account out after five failed attempts, even with the right password', function () {
     $user = User::factory()->create();
 

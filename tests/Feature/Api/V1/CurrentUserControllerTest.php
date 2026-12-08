@@ -13,6 +13,17 @@ it('returns 401 when the token is invalid', function () {
         ->assertUnauthorized();
 });
 
+it('returns 401 when the token belongs to a deleted user', function () {
+    $user = User::factory()->create();
+    $plainTextToken = $user->createToken('test-device')->plainTextToken;
+
+    $user->delete();
+
+    $this->withToken($plainTextToken)
+        ->getJson(route('api.v1.user.show'))
+        ->assertUnauthorized();
+});
+
 it('returns the token owner without exposing internal fields', function () {
     $user = User::factory()->create();
     $plainTextToken = $user->createToken('test-device')->plainTextToken;

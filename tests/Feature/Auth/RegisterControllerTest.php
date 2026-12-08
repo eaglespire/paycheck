@@ -74,6 +74,19 @@ it('rejects an email address that is already registered', function () {
     expect(User::count())->toBe(1);
 });
 
+it('keeps the email address of a deleted user taken', function () {
+    $deletedUser = User::factory()->trashed()->create();
+
+    $this->post(route('register'), [
+        'name' => 'Someone Else',
+        'email' => $deletedUser->email,
+        'password' => 'secret-password',
+        'password_confirmation' => 'secret-password',
+    ])->assertSessionHasErrors(['email' => 'The email has already been taken.']);
+
+    expect(User::withTrashed()->count())->toBe(1);
+});
+
 it('applies the app-wide default password rules', function () {
     Password::defaults(fn () => Password::min(12)->symbols());
 

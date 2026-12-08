@@ -156,4 +156,44 @@ class Business extends Model
     {
         return $this->hasMany(Business::class, 'practice_id');
     }
+
+    /**
+     * Get the business's own transaction categories.
+     *
+     * @return HasMany<Category, $this>
+     */
+    public function categories(): HasMany
+    {
+        return $this->hasMany(Category::class);
+    }
+
+    /**
+     * Get the business's bank accounts.
+     *
+     * @return HasMany<BankAccount, $this>
+     */
+    public function bankAccounts(): HasMany
+    {
+        return $this->hasMany(BankAccount::class);
+    }
+
+    /**
+     * Get the files uploaded to the business, such as bank statements.
+     *
+     * @return HasMany<Upload, $this>
+     */
+    public function uploads(): HasMany
+    {
+        return $this->hasMany(Upload::class);
+    }
+
+    /**
+     * Get the money that moved in and out of the business's bank accounts.
+     *
+     * @return HasMany<Transaction, $this>
+     */
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(Transaction::class);
+    }
 }
