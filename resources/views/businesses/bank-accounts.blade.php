@@ -1,24 +1,9 @@
 @php
-    /*
-     * A coloured initial badge per bank, so accounts are easy to tell apart at a glance.
-     * Banks missing here fall back to grey with the first two letters of their name.
-     */
-    $bankBadges = [
-        'gtbank' => ['GT', 'bg-orange-600'],
-        'access' => ['AB', 'bg-amber-500'],
-        'zenith' => ['ZB', 'bg-red-600'],
-        'first_bank' => ['FB', 'bg-blue-900'],
-        'uba' => ['UBA', 'bg-red-700'],
-        'moniepoint' => ['MP', 'bg-blue-600'],
-        'opay' => ['OP', 'bg-emerald-600'],
-        'kuda' => ['KU', 'bg-violet-700'],
-    ];
-
     $subtleButton = 'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-950 disabled:opacity-60';
     $dangerButton = 'inline-flex h-9 items-center rounded-lg bg-red-600 px-3 text-sm font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:opacity-60';
     $secondaryButton = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-gray-700 shadow-xs ring-1 ring-gray-300 transition hover:bg-gray-50';
     $primaryButton = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgb(255_255_255/0.14),0_1px_2px_0_rgb(0_0_0/0.1)] ring-1 ring-brand-800 transition hover:bg-brand-800 disabled:opacity-60';
-    $selectClasses = 'block h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pr-10 pl-3.5 text-base text-gray-950 shadow-xs transition hover:border-gray-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:outline-none';
+    $pickerButton = 'flex h-11 w-full items-center gap-3 rounded-lg border border-gray-300 bg-white pr-10 pl-3 text-left text-base shadow-xs transition hover:border-gray-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:outline-none';
 @endphp
 
 <x-layouts.app :title="__('Bank accounts')" :business="$business" :eyebrow="$business->name">
@@ -82,17 +67,22 @@
                 <ul class="divide-y divide-gray-100">
                     @foreach ($bankAccounts as $bankAccount)
                         @php
-                            [$initials, $badgeColour] = $bankBadges[$bankAccount->bank] ?? [mb_strtoupper(mb_substr($bankAccount->bankName(), 0, 2)), 'bg-gray-500'];
+                            $bank = $bankAccount->bank;
                             $accountUrl = route('api.v1.businesses.bank-accounts.update', [$business, $bankAccount]);
                         @endphp
 
                         <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_10rem_12rem_10rem]">
                             {{-- Account --}}
                             <div class="flex min-w-0 items-center gap-3">
-                                <span class="grid size-10 shrink-0 place-items-center rounded-xl text-[0.7rem] font-bold tracking-wide text-white shadow-xs {{ $badgeColour }}" aria-hidden="true">{{ $initials }}</span>
+                                <x-bank-logo :bank="$bank" />
                                 <div class="min-w-0">
-                                    <p class="truncate text-sm font-semibold text-gray-950">{{ $bankAccount->account_name }}</p>
-                                    <p class="truncate text-sm text-gray-500">{{ $bankAccount->bankName() }}</p>
+                                    <p class="flex items-center gap-2 text-sm font-semibold text-gray-950">
+                                        <span class="truncate">{{ $bankAccount->account_name }}</span>
+                                        @if ($bankAccount->currency !== 'NGN')
+                                            <span class="shrink-0 rounded-md bg-sky-50 px-1.5 py-0.5 text-[0.7rem] font-semibold text-sky-700 ring-1 ring-sky-600/20" title="{{ __('This account holds :currency.', ['currency' => $bankAccount->currency]) }}">{{ $bankAccount->currency }}</span>
+                                        @endif
+                                    </p>
+                                    <p class="truncate text-sm text-gray-500">{{ $bank->displayName() }}</p>
                                 </div>
                             </div>
 
@@ -115,7 +105,7 @@
 
                             {{-- Statements --}}
                             <div class="hidden md:block">
-                                @if ($bankAccount->supportsStatementImport())
+                                @if ($bank->supportsStatementImport())
                                     <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-600/15">
                                         <x-icon name="check-circle" class="size-3.5" />
                                         {{ __('Ready to upload') }}
@@ -150,7 +140,7 @@
                                                     <div class="flex flex-col gap-5 p-6">
                                                         <div class="flex flex-col gap-1">
                                                             <h2 class="text-base font-semibold text-gray-950">{{ __('Rename account') }}</h2>
-                                                            <p class="text-sm text-gray-500">{{ __(':bank · :number', ['bank' => $bankAccount->bankName(), 'number' => $bankAccount->formattedAccountNumber()]) }}</p>
+                                                            <p class="text-sm text-gray-500">{{ __(':bank · :number', ['bank' => $bank->displayName(), 'number' => $bankAccount->formattedAccountNumber()]) }}</p>
                                                         </div>
 
                                                         <x-form.input name="account_name" model="form.account_name" :label="__('Account name')" :hint="__('To change the bank or number, remove this account and add the right one.')" autocomplete="off" x-ref="renameInput" />
@@ -208,7 +198,7 @@
                         fields: { bank: '', account_number: '', account_name: @js($business->name) },
                         flash: @js(__(':account_name was added.')),
                     })"
-                    x-init="$watch('adding', (open) => open && $nextTick(() => $refs.bankSelect.focus())); adding && $nextTick(() => $refs.bankSelect.focus())"
+                    x-init="$watch('adding', (open) => open && $nextTick(() => $refs.bankTrigger.focus())); adding && $nextTick(() => $refs.bankTrigger.focus())"
                     @submit.prevent="submit"
                     novalidate
                 >
@@ -229,29 +219,155 @@
                     </div>
 
                     <div class="flex flex-col gap-5 px-6 py-6">
-                        <div class="flex flex-col gap-2">
-                            <label for="bank" class="text-sm font-medium text-gray-800">{{ __('Bank') }}</label>
-                            <div class="relative">
-                                <select
-                                    id="bank"
-                                    x-model="form.bank"
-                                    x-ref="bankSelect"
-                                    :aria-invalid="hasError('bank')"
-                                    aria-describedby="bank-error"
-                                    :class="{ 'border-red-400! focus:border-red-500! focus:ring-red-500/10!': hasError('bank'), 'text-gray-400!': form.bank === '' }"
-                                    class="{{ $selectClasses }}"
-                                >
-                                    <option value="" disabled>{{ __('Choose a bank') }}</option>
-                                    @foreach ($banks as $bankKey => $bankName)
-                                        <option value="{{ $bankKey }}" class="text-gray-950">{{ $bankName }}</option>
-                                    @endforeach
-                                </select>
+                        {{-- Searchable bank picker: popular banks first, then all banks A–Z --}}
+                        <div
+                            x-data="{
+                                open: false,
+                                query: '',
+                                highlighted: 0,
+                                banks: @js($banks),
+                                get selected() {
+                                    return this.banks.find((bank) => bank.id === form.bank) ?? null;
+                                },
+                                get results() {
+                                    const query = this.query.trim().toLowerCase();
+
+                                    return query === ''
+                                        ? this.banks
+                                        : this.banks.filter((bank) => (bank.name + ' ' + bank.full_name + ' ' + bank.code).toLowerCase().includes(query));
+                                },
+                                isFirstOfAll(index) {
+                                    return this.query.trim() === '' && ! this.results[index].is_popular && (index === 0 || this.results[index - 1].is_popular);
+                                },
+                                show() {
+                                    this.open = true;
+                                    this.highlighted = Math.max(0, this.results.findIndex((bank) => bank.id === form.bank));
+                                    this.$nextTick(() => { this.$refs.bankSearch.focus(); this.scrollToHighlighted(); });
+                                },
+                                hide() {
+                                    this.open = false;
+                                    this.query = '';
+                                    this.$refs.bankTrigger.focus();
+                                },
+                                choose(bank) {
+                                    form.bank = bank.id;
+                                    delete errors.bank;
+                                    this.hide();
+                                },
+                                move(step) {
+                                    if (this.results.length === 0) return;
+                                    this.highlighted = (this.highlighted + step + this.results.length) % this.results.length;
+                                    this.$nextTick(() => this.scrollToHighlighted());
+                                },
+                                scrollToHighlighted() {
+                                    this.$refs.bankList?.querySelector('[data-highlighted]')?.scrollIntoView({ block: 'nearest' });
+                                },
+                            }"
+                            x-effect="query; highlighted = 0"
+                            @click.outside="open && (open = false, query = '')"
+                            class="relative flex flex-col gap-2"
+                        >
+                            <span id="bank-label" class="text-sm font-medium text-gray-800">{{ __('Bank') }}</span>
+
+                            <button
+                                type="button"
+                                x-ref="bankTrigger"
+                                @click="open ? hide() : show()"
+                                @keydown.arrow-down.prevent="show()"
+                                aria-haspopup="listbox"
+                                :aria-expanded="open"
+                                aria-labelledby="bank-label"
+                                aria-describedby="bank-error"
+                                :class="hasError('bank') && 'border-red-400! focus:border-red-500! focus:ring-red-500/10!'"
+                                class="{{ $pickerButton }} relative"
+                            >
+                                <template x-if="selected">
+                                    <span class="flex min-w-0 items-center gap-3">
+                                        <template x-if="selected.logo_url">
+                                            <img :src="selected.logo_url" alt="" class="size-6 shrink-0 rounded-md bg-white object-cover ring-1 ring-gray-200">
+                                        </template>
+                                        <template x-if="! selected.logo_url">
+                                            <span :class="selected.badge_colour" class="grid size-6 shrink-0 place-items-center rounded-md text-[0.55rem] font-bold text-white" x-text="selected.initials"></span>
+                                        </template>
+                                        <span class="truncate text-gray-950" x-text="selected.name"></span>
+                                        <span x-show="selected.currency !== 'NGN'" class="shrink-0 rounded-md bg-sky-50 px-1.5 py-0.5 text-[0.7rem] font-semibold text-sky-700 ring-1 ring-sky-600/20" x-text="selected.currency"></span>
+                                    </span>
+                                </template>
+                                <span x-show="! selected" class="text-gray-400">{{ __('Choose a bank') }}</span>
                                 <x-icon name="chevron-up-down" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-400" />
-                            </div>
+                            </button>
+
                             <p id="bank-error" x-cloak x-show="hasError('bank')" class="flex items-start gap-1.5 text-sm text-red-600">
                                 <x-icon name="exclamation-circle" class="mt-px size-4" />
                                 <span x-text="errors.bank"></span>
                             </p>
+                            <p x-cloak x-show="selected && selected.currency !== 'NGN'" class="text-sm text-gray-500" x-text="selected && @js(__('This account holds :currency, not naira.')).replace(':currency', selected.currency)"></p>
+
+                            <div
+                                x-cloak
+                                x-show="open"
+                                x-transition.origin.top
+                                @keydown.escape.stop.prevent="hide()"
+                                class="overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-gray-200"
+                            >
+                                <div class="relative border-b border-gray-100">
+                                    <svg class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-gray-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" /></svg>
+                                    <input
+                                        type="search"
+                                        x-ref="bankSearch"
+                                        x-model="query"
+                                        @keydown.arrow-down.prevent="move(1)"
+                                        @keydown.arrow-up.prevent="move(-1)"
+                                        @keydown.enter.prevent="results[highlighted] && choose(results[highlighted])"
+                                        placeholder="{{ __('Search :count banks', ['count' => $banks->count()]) }}"
+                                        aria-label="{{ __('Search banks') }}"
+                                        aria-controls="bank-options"
+                                        autocomplete="off"
+                                        class="block h-11 w-full border-0 bg-transparent pr-3 pl-10 text-sm text-gray-950 placeholder:text-gray-400 focus:ring-0 focus:outline-none"
+                                    >
+                                </div>
+
+                                <ul id="bank-options" x-ref="bankList" role="listbox" aria-labelledby="bank-label" class="max-h-72 overflow-y-auto overscroll-contain py-1.5">
+                                    <template x-if="query.trim() === '' && banks.some((bank) => bank.is_popular)">
+                                        <li class="px-3.5 pt-1.5 pb-1 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase" role="presentation">{{ __('Popular') }}</li>
+                                    </template>
+
+                                    <template x-for="(bank, index) in results" :key="bank.id">
+                                        <li role="presentation">
+                                            <p x-show="isFirstOfAll(index)" class="mt-1.5 border-t border-gray-100 px-3.5 pt-3 pb-1 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('All banks') }}</p>
+                                            <button
+                                                type="button"
+                                                role="option"
+                                                :aria-selected="form.bank === bank.id"
+                                                :data-highlighted="index === highlighted ? true : null"
+                                                @click="choose(bank)"
+                                                @mousemove="highlighted = index"
+                                                :class="index === highlighted ? 'bg-gray-50' : ''"
+                                                class="flex w-full items-center gap-3 px-3.5 py-2 text-left"
+                                                tabindex="-1"
+                                            >
+                                                <template x-if="bank.logo_url">
+                                                    <img :src="bank.logo_url" alt="" loading="lazy" class="size-7 shrink-0 rounded-lg bg-white object-cover ring-1 ring-gray-200">
+                                                </template>
+                                                <template x-if="! bank.logo_url">
+                                                    <span :class="bank.badge_colour" class="grid size-7 shrink-0 place-items-center rounded-lg text-[0.6rem] font-bold text-white" x-text="bank.initials"></span>
+                                                </template>
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="block truncate text-sm font-medium text-gray-950" x-text="bank.name"></span>
+                                                    <span x-show="bank.full_name !== bank.name" class="block truncate text-xs text-gray-500" x-text="bank.full_name"></span>
+                                                </span>
+                                                <span x-show="bank.currency !== 'NGN'" class="shrink-0 rounded-md bg-sky-50 px-1.5 py-0.5 text-[0.7rem] font-semibold text-sky-700 ring-1 ring-sky-600/20" x-text="bank.currency"></span>
+                                                <x-icon name="check" x-show="form.bank === bank.id" class="size-4 shrink-0 text-brand-700" stroke-width="2.5" />
+                                            </button>
+                                        </li>
+                                    </template>
+
+                                    <li x-show="results.length === 0" class="px-3.5 py-8 text-center" role="presentation">
+                                        <p class="text-sm font-semibold text-gray-950">{{ __('No bank matches your search') }}</p>
+                                        <p class="text-sm text-gray-500">{{ __('Try the bank’s short name, like “GTBank” or “OPay”.') }}</p>
+                                    </li>
+                                </ul>
+                            </div>
                         </div>
 
                         <x-form.input name="account_number" model="form.account_number" :label="__('Account number')" placeholder="0123456789" inputmode="numeric" autocomplete="off" maxlength="13" class="tabular-nums tracking-wide" />

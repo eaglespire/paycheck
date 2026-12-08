@@ -27,7 +27,7 @@ class BankAccountController extends Controller
      */
     public function index(Business $business): AnonymousResourceCollection
     {
-        return BankAccountResource::collection($business->bankAccounts()->orderBy('id')->get());
+        return BankAccountResource::collection($business->bankAccounts()->with('bank')->orderBy('id')->get());
     }
 
     /**
@@ -35,9 +35,14 @@ class BankAccountController extends Controller
      */
     public function store(StoreBankAccountRequest $request, Business $business, AddBankAccount $addBankAccount): JsonResponse
     {
-        $bankAccount = $addBankAccount->handle($business, $request->safe()->only(['bank', 'account_number', 'account_name']));
+        $bankAccount = $addBankAccount->handle(
+            $business,
+            $request->bank(),
+            $request->string('account_number')->value(),
+            $request->string('account_name')->value(),
+        );
 
-        return (new BankAccountResource($bankAccount))
+        return (new BankAccountResource($bankAccount->load('bank')))
             ->response()
             ->setStatusCode($bankAccount->wasRecentlyCreated ? 201 : 200);
     }
@@ -48,7 +53,7 @@ class BankAccountController extends Controller
     public function update(UpdateBankAccountRequest $request, Business $business, BankAccount $bankAccount, RenameBankAccount $renameBankAccount): BankAccountResource
     {
         return new BankAccountResource(
-            $renameBankAccount->handle($bankAccount, $request->string('account_name')->value())
+            $renameBankAccount->handle($bankAccount, $request->string('account_name')->value())->load('bank')
         );
     }
 

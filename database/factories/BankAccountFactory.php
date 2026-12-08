@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Bank;
 use App\Models\BankAccount;
 use App\Models\Business;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,7 +21,7 @@ class BankAccountFactory extends Factory
     {
         return [
             'business_id' => Business::factory(),
-            'bank' => fake()->randomElement(array_keys(config()->array('banks'))),
+            'bank_id' => Bank::factory(),
             'account_name' => fake()->company(),
             'account_number' => fake()->unique()->numerify('##########'),
             'currency' => 'NGN',
@@ -28,12 +29,13 @@ class BankAccountFactory extends Factory
     }
 
     /**
-     * Use the given bank from config/banks.php.
+     * Hold the account at the given bank, in that bank's currency.
      */
-    public function atBank(string $bank): static
+    public function atBank(Bank $bank): static
     {
         return $this->state(fn (array $attributes) => [
-            'bank' => $bank,
+            'bank_id' => $bank->id,
+            'currency' => $bank->currency,
         ]);
     }
 }

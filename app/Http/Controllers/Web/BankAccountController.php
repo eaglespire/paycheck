@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\BankResource;
+use App\Models\Bank;
 use App\Models\Business;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -20,8 +22,14 @@ class BankAccountController extends Controller
         return view('businesses.bank-accounts', [
             'business' => $business,
             'canManageBankAccounts' => $canManageBankAccounts,
-            'bankAccounts' => $business->bankAccounts()->orderBy('id')->get(),
-            'banks' => collect(config()->array('banks'))->map(fn (array $bank): string => $bank['name']),
+            'bankAccounts' => $business->bankAccounts()->with('bank')->orderBy('id')->get(),
+            'banks' => $canManageBankAccounts
+                ? Bank::forPicker()->map(fn (Bank $bank): array => [
+                    ...(new BankResource($bank))->resolve($request),
+                    'initials' => $bank->initials(),
+                    'badge_colour' => $bank->badgeColour(),
+                ])
+                : collect(),
             'openAddOnLoad' => $canManageBankAccounts && $request->boolean('add'),
         ]);
     }

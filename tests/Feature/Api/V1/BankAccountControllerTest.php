@@ -1,10 +1,15 @@
 <?php
 
 use App\Enums\BusinessRole;
+use App\Models\Bank;
 use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\Transaction;
 use App\Models\User;
+
+beforeEach(function () {
+    $this->gtbank = Bank::factory()->slug('guaranty-trust-bank', 'Guaranty Trust Bank')->create(['code' => '058']);
+});
 
 describe('index', function () {
     it('returns 401 for a guest', function () {
@@ -25,11 +30,11 @@ describe('index', function () {
     it('lists the business’s accounts in the order they were added, to any member', function () {
         $staff = User::factory()->create();
         $business = Business::factory()->withMember($staff, BusinessRole::Staff)->create();
-        $first = BankAccount::factory()->for($business)->atBank('gtbank')->create([
+        $first = BankAccount::factory()->for($business)->atBank($this->gtbank)->create([
             'account_name' => 'Bakare Logistics Ltd',
             'account_number' => '0123456789',
         ]);
-        $second = BankAccount::factory()->for($business)->atBank('moniepoint')->create();
+        $second = BankAccount::factory()->for($business)->atBank(Bank::factory()->slug('moniepoint-mfb-ng', 'Moniepoint MFB')->create())->create();
         BankAccount::factory()->for($business)->trashed()->create();
         BankAccount::factory()->create();
 
@@ -39,7 +44,16 @@ describe('index', function () {
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0', [
                 'id' => $first->ulid,
-                'bank' => ['key' => 'gtbank', 'name' => 'GTBank', 'statement_import' => false],
+                'bank' => [
+                    'id' => 'guaranty-trust-bank',
+                    'name' => 'GTBank',
+                    'full_name' => 'Guaranty Trust Bank',
+                    'code' => '058',
+                    'currency' => 'NGN',
+                    'logo_url' => asset('images/banks/guaranty-trust-bank.png'),
+                    'is_popular' => true,
+                    'statement_import' => false,
+                ],
                 'account_name' => 'Bakare Logistics Ltd',
                 'account_number' => '0123456789',
                 'currency' => 'NGN',
@@ -55,7 +69,7 @@ describe('store', function () {
         $business = Business::factory()->withMember($user, $role)->create();
 
         $response = $this->actingAs($user)->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
-            'bank' => 'gtbank',
+            'bank' => 'guaranty-trust-bank',
             'account_number' => '0123 456-789',
             'account_name' => 'Bakare Logistics Ltd',
         ]);
@@ -68,7 +82,7 @@ describe('store', function () {
 
         expect($bankAccount)
             ->business_id->toBe($business->id)
-            ->bank->toBe('gtbank')
+            ->bank_id->toBe($this->gtbank->id)
             ->account_name->toBe('Bakare Logistics Ltd')
             ->currency->toBe('NGN');
     })->with([
@@ -82,7 +96,7 @@ describe('store', function () {
 
         $this->actingAs($staff)
             ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
-                'bank' => 'gtbank',
+                'bank' => 'guaranty-trust-bank',
                 'account_number' => '0123456789',
                 'account_name' => 'Bakare Logistics Ltd',
             ])
@@ -98,7 +112,7 @@ describe('store', function () {
 
         $this->actingAs($owner)
             ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
-                'bank' => 'gtbank',
+                'bank' => 'guaranty-trust-bank',
                 'account_number' => '0123456789',
                 'account_name' => 'Bakare Logistics Ltd',
                 ...$input,
@@ -115,14 +129,52 @@ describe('store', function () {
         'missing account name' => [['account_name' => ''], 'account_name', 'Enter the name on the account.'],
     ]);
 
-    it('rejects an account the business already has', function () {
+    it('rejects a bank that is hidden or no longer listed by Paystack', function (string $slug) {
+        config(['banks.hidden' => ['titan-paystack']]);
+        Bank::factory()->slug('titan-paystack', 'Titan Paystack')->create();
+        Bank::factory()->slug('defunct-bank', 'Defunct Bank')->inactive()->create();
         $owner = User::factory()->create();
         $business = Business::factory()->withMember($owner)->create();
-        BankAccount::factory()->for($business)->atBank('gtbank')->create(['account_number' => '0123456789']);
 
         $this->actingAs($owner)
             ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
-                'bank' => 'gtbank',
+                'bank' => $slug,
+                'account_number' => '0123456789',
+                'account_name' => 'Bakare Logistics Ltd',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['bank' => 'Choose a bank from the list.']);
+
+        expect(BankAccount::count())->toBe(0);
+    })->with(['titan-paystack', 'defunct-bank']);
+
+    it('gives the account its bank’s currency, so a Zenith USD account holds dollars', function () {
+        Bank::factory()->slug('zenith-bank-usd', 'Zenith Bank USD')->usd()->create(['code' => '057']);
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
+                'bank' => 'zenith-bank-usd',
+                'account_number' => '5012345678',
+                'account_name' => 'Bakare Logistics Ltd',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.currency', 'USD')
+            ->assertJsonPath('data.bank.name', 'Zenith Bank (USD)')
+            ->assertJsonPath('data.bank.logo_url', asset('images/banks/zenith-bank.png'));
+
+        expect(BankAccount::sole()->currency)->toBe('USD');
+    });
+
+    it('rejects an account the business already has', function () {
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+        BankAccount::factory()->for($business)->atBank($this->gtbank)->create(['account_number' => '0123456789']);
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
+                'bank' => 'guaranty-trust-bank',
                 'account_number' => '0123456789',
                 'account_name' => 'Bakare Logistics Ltd',
             ])
@@ -135,7 +187,7 @@ describe('store', function () {
     it('restores a removed account with its transactions instead of adding a new one', function () {
         $owner = User::factory()->create();
         $business = Business::factory()->withMember($owner)->create();
-        $removed = BankAccount::factory()->for($business)->atBank('gtbank')->trashed()->create([
+        $removed = BankAccount::factory()->for($business)->atBank($this->gtbank)->trashed()->create([
             'account_number' => '0123456789',
             'account_name' => 'Old name',
         ]);
@@ -143,7 +195,7 @@ describe('store', function () {
 
         $this->actingAs($owner)
             ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
-                'bank' => 'gtbank',
+                'bank' => 'guaranty-trust-bank',
                 'account_number' => '0123456789',
                 'account_name' => 'Bakare Logistics Ltd',
             ])
@@ -159,11 +211,11 @@ describe('store', function () {
     it('adds a new account when only another business removed the same one', function () {
         $owner = User::factory()->create();
         $business = Business::factory()->withMember($owner)->create();
-        BankAccount::factory()->atBank('gtbank')->trashed()->create(['account_number' => '0123456789']);
+        BankAccount::factory()->atBank($this->gtbank)->trashed()->create(['account_number' => '0123456789']);
 
         $this->actingAs($owner)
             ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
-                'bank' => 'gtbank',
+                'bank' => 'guaranty-trust-bank',
                 'account_number' => '0123456789',
                 'account_name' => 'Bakare Logistics Ltd',
             ])
@@ -177,12 +229,12 @@ describe('update', function () {
     it('renames the account and ignores any change to the bank or number', function () {
         $accountant = User::factory()->create();
         $business = Business::factory()->withMember($accountant, BusinessRole::Accountant)->create();
-        $bankAccount = BankAccount::factory()->for($business)->atBank('gtbank')->create(['account_number' => '0123456789']);
+        $bankAccount = BankAccount::factory()->for($business)->atBank($this->gtbank)->create(['account_number' => '0123456789']);
 
         $this->actingAs($accountant)
             ->patchJson(route('api.v1.businesses.bank-accounts.update', [$business, $bankAccount]), [
                 'account_name' => 'Bakare Logistics – Collections',
-                'bank' => 'zenith',
+                'bank' => 'zenith-bank',
                 'account_number' => '9876543210',
             ])
             ->assertOk()
@@ -190,7 +242,7 @@ describe('update', function () {
 
         expect($bankAccount->fresh())
             ->account_name->toBe('Bakare Logistics – Collections')
-            ->bank->toBe('gtbank')
+            ->bank_id->toBe($this->gtbank->id)
             ->account_number->toBe('0123456789');
     });
 

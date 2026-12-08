@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Bank;
 use App\Models\Business;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -38,7 +39,13 @@ class StoreBankAccountRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'bank' => ['required', 'string', Rule::in(array_keys(config()->array('banks')))],
+            'bank' => [
+                'required',
+                'string',
+                Rule::exists('banks', 'slug')
+                    ->where('is_active', true)
+                    ->whereNotIn('slug', config()->array('banks.hidden')),
+            ],
             'account_number' => ['required', 'string', 'digits:10'],
             'account_name' => ['required', 'string', 'max:255'],
         ];
@@ -53,7 +60,7 @@ class StoreBankAccountRequest extends FormRequest
     {
         return [
             'bank.required' => __('Choose the bank.'),
-            'bank.in' => __('Choose a bank from the list.'),
+            'bank.exists' => __('Choose a bank from the list.'),
             'account_number.required' => __('Enter the 10-digit account number.'),
             'account_number.digits' => __('Enter the 10-digit account number.'),
             'account_name.required' => __('Enter the name on the account.'),
@@ -74,7 +81,7 @@ class StoreBankAccountRequest extends FormRequest
                 }
 
                 $alreadyAdded = $this->business()->bankAccounts()
-                    ->where('bank', $this->string('bank')->value())
+                    ->whereBelongsTo($this->bank())
                     ->where('account_number', $this->string('account_number')->value())
                     ->exists();
 
@@ -83,6 +90,14 @@ class StoreBankAccountRequest extends FormRequest
                 }
             },
         ];
+    }
+
+    /**
+     * Get the chosen bank. Only call this once validation has passed.
+     */
+    public function bank(): Bank
+    {
+        return once(fn (): Bank => Bank::query()->where('slug', $this->string('bank')->value())->sole());
     }
 
     /**

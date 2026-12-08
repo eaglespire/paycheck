@@ -13,12 +13,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
- * A business's account at a bank in config/banks.php.
+ * A business's account at a bank. The account holds money in its bank's
+ * currency: a Zenith Bank (USD) account holds US dollars.
  *
  * @property int $id
  * @property string $ulid
  * @property int $business_id
- * @property string $bank
+ * @property int $bank_id
  * @property string $account_name
  * @property string $account_number
  * @property string $currency
@@ -26,8 +27,9 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read Business $business
+ * @property-read Bank $bank
  */
-#[Fillable(['bank', 'account_name', 'account_number', 'currency'])]
+#[Fillable(['bank_id', 'account_name', 'account_number', 'currency'])]
 class BankAccount extends Model
 {
     /** @use HasFactory<BankAccountFactory> */
@@ -61,14 +63,6 @@ class BankAccount extends Model
     }
 
     /**
-     * Get the bank's display name from config, falling back to the stored key.
-     */
-    public function bankName(): string
-    {
-        return config()->string("banks.{$this->bank}.name", $this->bank);
-    }
-
-    /**
      * Get the account number grouped for reading aloud, like "0123 456 789".
      */
     public function formattedAccountNumber(): string
@@ -81,11 +75,13 @@ class BankAccount extends Model
     }
 
     /**
-     * Determine whether StatementIQ can read this bank's PDF statements yet.
+     * Get the bank the account is held at.
+     *
+     * @return BelongsTo<Bank, $this>
      */
-    public function supportsStatementImport(): bool
+    public function bank(): BelongsTo
     {
-        return config()->boolean("banks.{$this->bank}.statement_import", false);
+        return $this->belongsTo(Bank::class);
     }
 
     /**

@@ -20,11 +20,7 @@ class BankAccountResource extends JsonResource
     {
         return [
             'id' => $this->ulid,
-            'bank' => [
-                'key' => $this->bank,
-                'name' => $this->bankName(),
-                'statement_import' => $this->supportsStatementImport(),
-            ],
+            'bank' => new BankResource($this->bank),
             'account_name' => $this->account_name,
             'account_number' => $this->account_number,
             'currency' => $this->currency,

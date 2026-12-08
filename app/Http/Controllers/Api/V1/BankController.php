@@ -3,26 +3,20 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\JsonResponse;
+use App\Http\Resources\V1\BankResource;
+use App\Models\Bank;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * The banks a business can add an account for, from config/banks.php.
+ * The banks a business can add an account for, from Paystack's list.
  */
 class BankController extends Controller
 {
     /**
-     * List the supported banks in the order they are configured.
+     * List the banks: popular ones first, then the rest A–Z.
      */
-    public function __invoke(): JsonResponse
+    public function __invoke(): AnonymousResourceCollection
     {
-        $banks = collect(config()->array('banks'))
-            ->map(fn (array $bank, string $key): array => [
-                'key' => $key,
-                'name' => $bank['name'],
-                'statement_import' => $bank['statement_import'],
-            ])
-            ->values();
-
-        return response()->json(['data' => $banks]);
+        return BankResource::collection(Bank::forPicker());
     }
 }

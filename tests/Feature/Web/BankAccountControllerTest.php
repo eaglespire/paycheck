@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\BusinessRole;
+use App\Models\Bank;
 use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\User;
@@ -9,7 +10,8 @@ use Illuminate\Support\Js;
 it('shows the owner or the accountant the accounts with the controls to change them', function (BusinessRole $role) {
     $user = User::factory()->create();
     $business = Business::factory()->withMember($user, $role)->create();
-    $bankAccount = BankAccount::factory()->for($business)->atBank('gtbank')->create([
+    $gtbank = Bank::factory()->slug('guaranty-trust-bank', 'Guaranty Trust Bank')->create();
+    $bankAccount = BankAccount::factory()->for($business)->atBank($gtbank)->create([
         'account_name' => 'Bakare Logistics Ltd',
         'account_number' => '0123456789',
     ]);
@@ -19,6 +21,7 @@ it('shows the owner or the accountant the accounts with the controls to change t
         ->assertOk()
         ->assertSee('Bakare Logistics Ltd')
         ->assertSee('GTBank')
+        ->assertSee(asset('images/banks/guaranty-trust-bank.png'))
         ->assertSee('0123 456 789')
         ->assertSee('Add account')
         ->assertSee('Rename')
@@ -27,6 +30,26 @@ it('shows the owner or the accountant the accounts with the controls to change t
     'owner' => BusinessRole::Owner,
     'accountant' => BusinessRole::Accountant,
 ]);
+
+it('marks an account that holds dollars and falls back to initials for a bank without a logo', function () {
+    $owner = User::factory()->create();
+    $business = Business::factory()->withMember($owner)->create();
+    BankAccount::factory()->for($business)
+        ->atBank(Bank::factory()->slug('zenith-bank-usd', 'Zenith Bank USD')->usd()->create())
+        ->create(['account_name' => 'Dollar Account']);
+    BankAccount::factory()->for($business)
+        ->atBank(Bank::factory()->slug('taj-bank', 'TAJ Bank')->create())
+        ->create(['account_name' => 'Naira Account']);
+
+    $this->actingAs($owner)
+        ->get(route('businesses.bank-accounts', $business))
+        ->assertOk()
+        ->assertSee('Zenith Bank (USD)')
+        ->assertSee(asset('images/banks/zenith-bank.png'))
+        ->assertSee('USD')
+        ->assertSee('TAJ Bank')
+        ->assertDontSee('images/banks/taj-bank.png');
+});
 
 it('shows staff the accounts without any controls', function () {
     $staff = User::factory()->create();
