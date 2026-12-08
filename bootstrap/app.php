@@ -16,6 +16,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->statefulApi();
 
+        // Believe X-Forwarded-* headers (https, the public host, the visitor's IP) only
+        // from a proxy on this machine, such as an ngrok tunnel to Herd. Without this,
+        // signed links like email verification fail behind the tunnel. In production,
+        // add the load balancer's addresses here (see "Before going live" in GUIDE.md).
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
         $middleware->alias([
             'subscribed' => EnsureBusinessIsSubscribed::class,
         ]);
