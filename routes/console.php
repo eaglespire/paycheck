@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Banks open, merge and close; keep our list in step with Paystack's.
 Schedule::command('banks:sync')->weekly()->mondays()->at('03:00')->withoutOverlapping();
+
+// IP addresses and browser details are personal data; clear them from audit entries after a year.
+Schedule::command('audit:forget-request-details')->monthly()->at('04:00')->withoutOverlapping();

@@ -21,7 +21,7 @@ class CategoryFactory extends Factory
     {
         return [
             'business_id' => Business::factory(),
-            'name' => ucfirst(fake()->unique()->words(2, true)),
+            'name' => ucfirst(fake()->unique()->word()).' '.fake()->word(),
             'kind' => CategoryKind::Expense,
             'archived_at' => null,
         ];

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcceptInvitationController;
+use App\Http\Controllers\Api\V1\ActivityController;
 use App\Http\Controllers\Api\V1\BankAccountController;
 use App\Http\Controllers\Api\V1\BankController;
 use App\Http\Controllers\Api\V1\BusinessController;
@@ -51,6 +52,8 @@ Route::middleware('auth:sanctum')->group(function () {
                     ->middleware('throttle:invitations')
                     ->name('invitations.resend');
                 Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
+
+                Route::get('activity', ActivityController::class)->name('activity.index');
 
                 Route::post('bank-accounts/lookup', [BankAccountController::class, 'lookup'])
                     ->middleware('throttle:bank-account-name-checks')

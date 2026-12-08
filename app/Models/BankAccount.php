@@ -89,6 +89,15 @@ class BankAccount extends Model
     }
 
     /**
+     * Get a short label for the audit log, like "GTBank ··6789". Only the last
+     * four digits are kept.
+     */
+    public function auditLabel(): string
+    {
+        return $this->bank->displayName().' ··'.substr($this->account_number, -4);
+    }
+
+    /**
      * Determine whether the bank confirmed the name on this account through Paystack.
      */
     public function isNameVerified(): bool

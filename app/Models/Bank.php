@@ -87,7 +87,7 @@ class Bank extends Model
     {
         $popular = array_flip(config()->array('banks.popular'));
 
-        return static::query()->selectable()->get()
+        return self::query()->selectable()->get()
             ->sortBy(fn (Bank $bank): array => [$popular[$bank->slug] ?? PHP_INT_MAX, mb_strtolower($bank->displayName())])
             ->values();
     }

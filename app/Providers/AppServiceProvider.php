@@ -2,9 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\BankAccount;
+use App\Models\Business;
+use App\Models\BusinessInvitation;
+use App\Models\User;
 use App\View\Composers\BusinessSwitcherComposer;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureRateLimiting();
+        $this->configureMorphMap();
 
         View::composer('components.business-switcher', BusinessSwitcherComposer::class);
     }
@@ -45,6 +51,20 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('bank-account-name-checks', fn (Request $request): Limit => Limit::perMinute(config()->integer('banks.name_checks.per_minute'))
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+    }
+
+    /**
+     * Store short names, not class names, in polymorphic columns such as the
+     * audit log's actor and subject, so renaming a class never breaks old rows.
+     */
+    protected function configureMorphMap(): void
+    {
+        Relation::morphMap([
+            'user' => User::class,
+            'business' => Business::class,
+            'business_invitation' => BusinessInvitation::class,
+            'bank_account' => BankAccount::class,
+        ]);
     }
 
     /**

@@ -22,7 +22,9 @@ class PaystackClient
     /**
      * Get every bank Paystack lists for a country, following its cursor pages.
      *
-     * @return list<array{id: int, name: string, slug: string, code: string, currency: string, active: bool, is_deleted: bool|null}>
+     * Paystack doesn't promise every field on every bank, so the optional ones may be missing.
+     *
+     * @return list<array{id: int, name: string, slug: string, code: string, currency?: string, active?: bool, supports_transfer?: bool, is_deleted?: bool|null}>
      */
     public function listBanks(string $country = 'nigeria'): array
     {
@@ -57,6 +59,7 @@ class PaystackClient
      *
      * @throws RequestException when Paystack answers with an error
      * @throws ConnectionException when Paystack can't be reached in time
+     * @throws RuntimeException when the secret key is not set
      */
     public function resolveAccountName(string $accountNumber, string $bankCode): string
     {

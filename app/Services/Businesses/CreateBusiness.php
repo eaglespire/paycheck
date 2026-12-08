@@ -2,9 +2,11 @@
 
 namespace App\Services\Businesses;
 
+use App\Enums\AuditEvent;
 use App\Enums\BusinessRole;
 use App\Models\Business;
 use App\Models\User;
+use App\Services\Activity\RecordActivity;
 use App\Services\Categories\SeedDefaultCategories;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +15,10 @@ use Illuminate\Support\Facades\DB;
  */
 class CreateBusiness
 {
-    public function __construct(private SeedDefaultCategories $seedDefaultCategories) {}
+    public function __construct(
+        private SeedDefaultCategories $seedDefaultCategories,
+        private RecordActivity $recordActivity,
+    ) {}
 
     /**
      * @param  array{type: string, name: string, rc_number?: string|null, tin?: string|null, is_professional_services: bool, financial_year_start_month: int}  $attributes
@@ -26,6 +31,8 @@ class CreateBusiness
             $business->users()->attach($owner, ['role' => BusinessRole::Owner]);
 
             $this->seedDefaultCategories->handle($business);
+
+            $this->recordActivity->handle(AuditEvent::BusinessCreated, $business, $business, ['label' => $business->name], $owner);
 
             return $business;
         });

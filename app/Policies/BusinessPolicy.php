@@ -69,6 +69,19 @@ class BusinessPolicy
     }
 
     /**
+     * The owner and the accountant can see the business's activity log. Staff
+     * can't: it shows what other people did and where they signed in from.
+     */
+    public function viewActivity(User $user, Business $business): Response
+    {
+        return match ($user->roleIn($business)) {
+            BusinessRole::Owner, BusinessRole::Accountant => Response::allow(),
+            null => Response::denyAsNotFound(),
+            default => Response::deny(__('Only the owner or the accountant can see activity.')),
+        };
+    }
+
+    /**
      * Any member except the owner can leave. The business would be left
      * without anyone in charge otherwise.
      */

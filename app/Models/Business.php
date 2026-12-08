@@ -178,6 +178,16 @@ class Business extends Model
     }
 
     /**
+     * Get the audit log entries recorded for the business.
+     *
+     * @return HasMany<AuditLog, $this>
+     */
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class);
+    }
+
+    /**
      * Get the files uploaded to the business, such as bank statements.
      *
      * @return HasMany<Upload, $this>

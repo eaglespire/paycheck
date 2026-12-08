@@ -2,7 +2,10 @@
 
 namespace App\Services\BankAccounts;
 
+use App\Enums\AuditEvent;
 use App\Models\BankAccount;
+use App\Services\Activity\RecordActivity;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Remove a bank account from a business.
@@ -12,8 +15,16 @@ use App\Models\BankAccount;
  */
 class RemoveBankAccount
 {
+    public function __construct(private RecordActivity $recordActivity) {}
+
     public function handle(BankAccount $bankAccount): void
     {
-        $bankAccount->delete();
+        DB::transaction(function () use ($bankAccount): void {
+            $bankAccount->delete();
+
+            $this->recordActivity->handle(AuditEvent::BankAccountRemoved, $bankAccount->business, $bankAccount, [
+                'label' => $bankAccount->auditLabel(),
+            ]);
+        });
     }
 }

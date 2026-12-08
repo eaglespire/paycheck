@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\StoreInvitationRequest;
 use App\Http\Resources\V1\InvitationResource;
 use App\Models\Business;
 use App\Models\BusinessInvitation;
+use App\Services\Businesses\CancelInvitation;
 use App\Services\Businesses\InviteMember;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -62,11 +63,11 @@ class InvitationController extends Controller
     /**
      * Cancel an invitation so its link stops working.
      */
-    public function destroy(Business $business, BusinessInvitation $invitation): Response
+    public function destroy(Business $business, BusinessInvitation $invitation, CancelInvitation $cancelInvitation): Response
     {
         Gate::authorize('manageMembers', $business);
 
-        $invitation->delete();
+        $cancelInvitation->handle($invitation);
 
         return response()->noContent();
     }
