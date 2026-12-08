@@ -1,22 +1,32 @@
+@use('App\Enums\BusinessType')
+
 @php
+    $isFirmSetup = $chosenType === BusinessType::Practice;
     $months = collect(range(1, 12))->mapWithKeys(fn (int $month) => [$month => now()->setDate(2000, $month, 1)->translatedFormat('F')]);
     $shortMonths = collect(range(1, 12))->mapWithKeys(fn (int $month) => [$month => now()->setDate(2000, $month, 1)->translatedFormat('M')]);
 @endphp
 
-<x-layouts.app :title="__('Add your business')" :description="__('This takes about a minute. You can change these details later.')">
+<x-layouts.app :title="$isFirmSetup ? __('Set up your accounting firm') : __('Add your business')">
+    <x-slot:description>
+        {{ __('This takes about a minute. You can change these details later.') }}
+        @if ($chosenType)
+            <span class="whitespace-nowrap">{{ __('Not right?') }} <a href="{{ route('dashboard') }}" class="font-semibold text-brand-700 hover:text-brand-800">{{ __('Change') }}</a></span>
+        @endif
+    </x-slot:description>
+
     <form
         x-data="{ ...apiForm({
             url: @js(route('api.v1.businesses.store')),
             fields: {
                 name: '',
                 type: @js($selectedType->value),
-                is_professional_services: @js($selectedType === \App\Enums\BusinessType::Practice),
+                is_professional_services: @js($selectedType === BusinessType::Practice),
                 financial_year_start_month: 1,
                 rc_number: '',
                 tin: '',
             },
             redirect: @js(url('/b/__ID__')),
-        }), typeLabels: @js(collect($businessTypes)->mapWithKeys(fn ($type) => [$type->value => $type->label()])), shortMonths: @js($shortMonths) }"
+        }), get isFirm() { return this.form.type === @js(BusinessType::Practice->value) }, typeLabels: @js(collect($businessTypes)->mapWithKeys(fn ($type) => [$type->value => $type->label()])), shortMonths: @js($shortMonths) }"
         @submit.prevent="submit"
         class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]"
         novalidate
@@ -26,13 +36,15 @@
                 {{-- Name and type --}}
                 <div class="grid gap-6 p-6 sm:p-8 md:grid-cols-3">
                     <div class="flex flex-col gap-1">
-                        <h2 class="text-sm font-semibold text-gray-950">{{ __('About the business') }}</h2>
-                        <p class="text-sm text-gray-500">{{ __('The name your customers know you by.') }}</p>
+                        <h2 class="text-sm font-semibold text-gray-950" x-text="isFirm ? @js(__('About the firm')) : @js(__('About the business'))">{{ $isFirmSetup ? __('About the firm') : __('About the business') }}</h2>
+                        <p class="text-sm text-gray-500" x-text="isFirm ? @js(__('The name your clients know you by.')) : @js(__('The name your customers know you by.'))">{{ $isFirmSetup ? __('The name your clients know you by.') : __('The name your customers know you by.') }}</p>
                     </div>
 
                     <div class="flex flex-col gap-6 md:col-span-2">
-                        <x-form.input name="name" model="form.name" :label="__('Business name')" placeholder="Bakare Logistics Ltd" autocomplete="organization" autofocus />
+                        <x-form.input name="name" model="form.name" :label="$isFirmSetup ? __('Firm name') : __('Business name')" :placeholder="$isFirmSetup ? 'Adebayo & Co Chartered Accountants' : 'Bakare Logistics Ltd'" autocomplete="organization" autofocus />
 
+                        {{-- The type was already chosen on the dashboard; only ask when it wasn't. --}}
+                        @if (! $chosenType)
                         <div class="flex flex-col gap-2">
                             <span id="type-label" class="text-sm font-medium text-gray-800">{{ __('What kind of account is this?') }}</span>
 
@@ -42,7 +54,7 @@
                                         type="button"
                                         role="radio"
                                         :aria-checked="form.type === @js($businessType->value)"
-                                        @click="form.type = @js($businessType->value); @js($businessType === \App\Enums\BusinessType::Practice) && (form.is_professional_services = true)"
+                                        @click="form.type = @js($businessType->value); form.is_professional_services = @js($businessType === BusinessType::Practice)"
                                         :class="form.type === @js($businessType->value)
                                             ? 'ring-2 ring-brand-600 bg-brand-50/50'
                                             : 'ring-1 ring-gray-200 hover:ring-gray-300'"
@@ -72,6 +84,7 @@
 
                             <p x-cloak x-show="hasError('type')" x-text="errors.type" class="text-sm text-red-600"></p>
                         </div>
+                        @endif
                     </div>
                 </div>
 
@@ -83,7 +96,8 @@
                     </div>
 
                     <div class="flex flex-col gap-6 md:col-span-2">
-                        <div class="flex flex-col gap-2">
+                        {{-- An accounting firm always sells professional services, so it isn't asked. --}}
+                        <div x-show="! isFirm" @if ($isFirmSetup) x-cloak @endif class="flex flex-col gap-2">
                             <span id="professional-services-label" class="text-sm font-medium text-gray-800">{{ __('Do you mainly sell professional services?') }}</span>
 
                             <div role="radiogroup" aria-labelledby="professional-services-label" class="inline-flex w-fit rounded-lg bg-gray-100 p-1">
@@ -152,7 +166,7 @@
                             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3" />
                             <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
                         </svg>
-                        <span x-text="submitting ? @js(__('Creating…')) : @js(__('Create business'))">{{ __('Create business') }}</span>
+                        <span x-text="submitting ? @js(__('Creating…')) : (isFirm ? @js(__('Create firm')) : @js(__('Create business')))">{{ $isFirmSetup ? __('Create firm') : __('Create business') }}</span>
                     </x-form.button>
                 </div>
             </div>
@@ -168,7 +182,7 @@
                 <div class="mt-4 flex items-center gap-3 rounded-xl bg-white/10 p-2.5 ring-1 ring-white/15">
                     <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-white text-base font-semibold text-brand-950" x-text="(form.name.trim()[0] || '?').toUpperCase()">?</span>
                     <span class="min-w-0">
-                        <span class="block truncate text-sm font-semibold" x-text="form.name.trim() || @js(__('Your business name'))">{{ __('Your business name') }}</span>
+                        <span class="block truncate text-sm font-semibold" x-text="form.name.trim() || (isFirm ? @js(__('Your firm name')) : @js(__('Your business name')))">{{ $isFirmSetup ? __('Your firm name') : __('Your business name') }}</span>
                         <span class="block truncate text-xs text-brand-100/70" x-text="typeLabels[form.type]"></span>
                     </span>
                 </div>

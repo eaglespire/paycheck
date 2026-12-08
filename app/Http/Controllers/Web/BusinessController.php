@@ -14,15 +14,20 @@ class BusinessController extends Controller
     /**
      * Show the "add your business" form. The form submits to the API.
      *
-     * "?type=practice" pre-selects the account type chosen on the dashboard.
+     * "?type=…" carries the choice made on the welcome dashboard. With it, the
+     * form is tailored to that type and doesn't ask again; without it (from
+     * "Add a business"), the form shows the type picker.
      */
     public function create(Request $request): View
     {
         Gate::authorize('create', Business::class);
 
+        $chosenType = $request->enum('type', BusinessType::class);
+
         return view('businesses.create', [
             'businessTypes' => BusinessType::cases(),
-            'selectedType' => $request->enum('type', BusinessType::class) ?? BusinessType::Business,
+            'chosenType' => $chosenType,
+            'selectedType' => $chosenType ?? BusinessType::Business,
         ]);
     }
 }
