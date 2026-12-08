@@ -127,8 +127,36 @@ describe('store', function () {
         'unknown type' => ['type', 'charity', 'The selected type is invalid.'],
         'month 13' => ['financial_year_start_month', 13, 'Choose a month between January and December.'],
         'month 0' => ['financial_year_start_month', 0, 'Choose a month between January and December.'],
-        'letters in TIN' => ['tin', 'ABC-123', 'The TIN may only contain numbers and dashes.'],
-        'long RC number' => ['rc_number', str_repeat('1', 21), 'The rc number field must not be greater than 20 characters.'],
+        'CAC prefix only' => ['rc_number', 'RC', 'Enter the CAC number with its prefix, for example RC 1234567 or BN 3456789.'],
+        'CAC digits without a prefix' => ['rc_number', '1234567', 'Enter the CAC number with its prefix, for example RC 1234567 or BN 3456789.'],
+        'CAC unknown prefix' => ['rc_number', 'XY 1234567', 'Enter the CAC number with its prefix, for example RC 1234567 or BN 3456789.'],
+        'CAC too many digits' => ['rc_number', 'RC 123456789', 'Enter the CAC number with its prefix, for example RC 1234567 or BN 3456789.'],
+        'CAC letters after the prefix' => ['rc_number', 'RC 12AB', 'Enter the CAC number with its prefix, for example RC 1234567 or BN 3456789.'],
+        'letters in TIN' => ['tin', 'ABC-123', 'Enter a TIN like 12345678-0001, or a 10-digit TIN.'],
+        'TIN too short' => ['tin', '1234', 'Enter a TIN like 12345678-0001, or a 10-digit TIN.'],
+        'TIN dash in the wrong place' => ['tin', '1234-56780001', 'Enter a TIN like 12345678-0001, or a 10-digit TIN.'],
+        'TIN only dashes' => ['tin', '----', 'Enter a TIN like 12345678-0001, or a 10-digit TIN.'],
+    ]);
+
+    it('stores CAC numbers and TINs the standard way', function (string $rcNumber, string $tin, string $storedRcNumber, string $storedTin) {
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('api.v1.businesses.store'), [
+                'name' => 'Tidy Ltd',
+                'type' => 'business',
+                'is_professional_services' => false,
+                'financial_year_start_month' => 1,
+                'rc_number' => $rcNumber,
+                'tin' => $tin,
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.rc_number', $storedRcNumber)
+            ->assertJsonPath('data.tin', $storedTin);
+    })->with([
+        'lower case, dash' => ['rc-1234567', '12345678-0001', 'RC 1234567', '12345678-0001'],
+        'no space' => ['RC1234567', '1234567890', 'RC 1234567', '1234567890'],
+        'business name, spaced TIN' => [' bn 3456789 ', '1234 5678 0001', 'BN 3456789', '12345678-0001'],
+        'trustees, TIN without dash' => ['IT/123456', '123456780001', 'IT 123456', '12345678-0001'],
+        'partnerships' => ['llp 0012345', '0123456789', 'LLP 0012345', '0123456789'],
     ]);
 });
 

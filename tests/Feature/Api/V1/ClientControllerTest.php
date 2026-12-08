@@ -105,6 +105,19 @@ describe('store', function () {
             ->assertJsonValidationErrors(['name']);
     });
 
+    it('checks the CAC number and TIN like any business', function () {
+        $this->actingAs($this->owner)
+            ->postJson(route('api.v1.businesses.clients.store', $this->practice), [
+                'name' => 'Okafor Pharmacy',
+                'is_professional_services' => false,
+                'financial_year_start_month' => 1,
+                'rc_number' => 'RC',
+                'tin' => '123',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['rc_number', 'tin']);
+    });
+
     it('is only for the practice’s owner', function () {
         $this->actingAs($this->staff)
             ->postJson(route('api.v1.businesses.clients.store', $this->practice), ['name' => 'Okafor Pharmacy', 'is_professional_services' => false, 'financial_year_start_month' => 1])

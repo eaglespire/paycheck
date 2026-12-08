@@ -48,6 +48,8 @@ Mail goes out over the SMTP settings in `.env`. Point them at a test inbox such 
 
 Paystack can't reach `paycheck.test`. To receive webhooks locally, expose the site with a tunnel (`herd share`, or ngrok) and set `APP_URL` to that address while testing. Set it back afterwards, or links in emails will point at the tunnel.
 
+The app trusts the tunnel's `X-Forwarded-*` headers only when the request comes from this machine (`127.0.0.1`), which is where the tunnel runs. That's what lets signed links, such as email verification, work through `https://…ngrok-free.dev`. Open emailed links on the tunnel address, not on `paycheck.test`, because a link only works on the address it was made for.
+
 ### Two databases
 
 | Database | Used by |
@@ -115,6 +117,14 @@ Sign up, log in, email verification and password reset. Unverified users can't r
 ### Businesses and roles
 
 A person can belong to many businesses, and switches between them in the sidebar. A business is either a **Business** (a company that sells things) or an **Accounting firm** (a company of accountants that keeps the books for other businesses, its **clients**). In the code, an accounting firm is called a *practice* (`BusinessType::Practice`, `practice_id`).
+
+The CAC number and TIN are optional, but if entered they must look right:
+- **CAC number:** a prefix (`RC`, `BN`, `IT`, `LP` or `LLP`) and up to 8 digits. It's saved as e.g. `RC 1234567` however it was typed.
+- **TIN:** `12345678-0001` (FIRS) or 10 digits (JTB). Spaces are removed.
+
+This checks the format only, not that the number is real (see Known gaps). The rules are in `app/Rules/CacNumber.php` and `app/Rules/TaxId.php`.
+
+New users choose on the welcome screen ("I run a business" or "I'm an accountant or bookkeeper"), and the next form sets up that type without asking again. An accounting firm isn't asked about professional services, because it always sells them. **Add a business** in the account menu shows the type picker, because nobody has chosen yet.
 
 | What | Owner | Accountant | Staff |
 | --- | :-: | :-: | :-: |
@@ -246,17 +256,19 @@ Run one file with `php artisan test --compact tests/Feature/Services/Billing/Che
 - [ ] Put the **live** Paystack keys into the server's environment variables (never into git).
 - [ ] Run `php artisan billing:sync-plans` on the server to create the live plans.
 - [ ] Add the live webhook URL in Paystack's dashboard: `https://<domain>/api/webhooks/paystack`.
+- [ ] Tell the app which proxy sits in front of it: add the load balancer's addresses to `trustProxies` in `bootstrap/app.php` (Laravel Cloud: `'*'`). Otherwise email verification and other signed links fail with "Invalid signature", and visitor IPs show as the proxy's.
 - [ ] Run a queue worker that stays up (e.g. Supervisor or Laravel Cloud workers).
 - [ ] Add the scheduler cron entry (section 3).
 - [ ] Set up real email sending and the "from" address.
 - [ ] Do one real test-mode payment, renewal and cancellation end to end. The webhook payload shapes come from Paystack's spec and haven't been seen live yet.
-- [ ] Have a Nigerian tax professional review the thresholds in `config/tax.php`.
+- [ ] Have a Nigerian tax professional review the thresholds in `config/tax.php` and the TIN formats in `app/Rules/TaxId.php` (FIRS is becoming the NRS).
 
 ---
 
 ## 9. Known gaps and open questions
 
 - **Read-only isn't enforced yet.** The `subscribed` middleware exists, but no module routes use it, because statements, payments and invoices haven't been built. Add it to their "create" routes as they're built.
+- **CAC numbers and TINs aren't verified**, only format-checked. Confirming they're real and belong to the business needs a paid lookup service (e.g. Dojah, Prembly, VerifyMe); best added with NRS e-invoicing.
 - **Linking an existing business to an accounting firm** (an email request the owner accepts or declines) is the next step. Until then a firm can only add new clients.
 - **Client ownership handover:** clients a firm adds are owned by the firm's owner for now.
 - **Accountant plan limit:** the 10-client limit isn't enforced until that plan goes on sale.
