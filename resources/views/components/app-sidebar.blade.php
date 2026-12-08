@@ -26,6 +26,9 @@
             @can('viewActivity', $business)
                 <x-nav.link icon="clock" :href="route('businesses.activity', $business)" :active="request()->routeIs('businesses.activity')">{{ __('Activity') }}</x-nav.link>
             @endcan
+            @can('manageBilling', $business)
+                <x-nav.link icon="credit-card" :href="route('businesses.billing', $business)" :active="request()->routeIs('businesses.billing')">{{ __('Billing') }}</x-nav.link>
+            @endcan
         @endif
 
         <p class="mt-6 mb-1.5 px-2.5 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Modules') }}</p>
@@ -33,6 +36,10 @@
         <x-nav.link icon="document-text" soon>{{ __('Statements') }}</x-nav.link>
         <x-nav.link icon="receipt" soon>{{ __('Invoices') }}</x-nav.link>
     </nav>
+
+    @if ($business)
+        <x-trial-meter :business="$business" class="mx-3" />
+    @endif
 
     {{-- Account menu, opening upwards --}}
     <div x-data="{ open: false }" @keydown.escape.window="open = false" @click.outside="open = false" class="relative p-3">

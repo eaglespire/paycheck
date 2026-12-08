@@ -25,6 +25,15 @@ enum AuditEvent: string
     case BankAccountRenamed = 'bank_account.renamed';
     case BankAccountRemoved = 'bank_account.removed';
 
+    case SubscriptionStarted = 'subscription.started';
+    case SubscriptionRenewed = 'subscription.renewed';
+    case SubscriptionPaymentFailed = 'subscription.payment_failed';
+    case SubscriptionPlanChangeScheduled = 'subscription.plan_change_scheduled';
+    case SubscriptionPlanChanged = 'subscription.plan_changed';
+    case SubscriptionCancelled = 'subscription.cancelled';
+    case SubscriptionResumed = 'subscription.resumed';
+    case SubscriptionExpired = 'subscription.expired';
+
     case UserRegistered = 'user.registered';
     case UserLoggedIn = 'user.logged_in';
     case UserLoggedOut = 'user.logged_out';
@@ -58,6 +67,17 @@ enum AuditEvent: string
             self::BankAccountRenamed => __(':actor renamed :account from “:from” to “:to”', ['actor' => $actor, 'account' => $value('label'), 'from' => $value('from'), 'to' => $value('to')]),
             self::BankAccountRemoved => __(':actor removed :account', ['actor' => $actor, 'account' => $value('label')]),
 
+            self::SubscriptionStarted => __(':actor subscribed to the :plan plan for :amount a month', ['actor' => $actor, 'plan' => $value('plan'), 'amount' => $value('amount')]),
+            self::SubscriptionRenewed => __('The :plan plan renewed for :amount', ['plan' => $value('plan'), 'amount' => $value('amount')]),
+            self::SubscriptionPaymentFailed => __('A :amount payment for the :plan plan failed', ['plan' => $value('plan'), 'amount' => $value('amount')]),
+            self::SubscriptionPlanChangeScheduled => __(':actor switched to the :plan plan from :date', ['actor' => $actor, 'plan' => $value('plan'), 'date' => $value('date')]),
+            self::SubscriptionPlanChanged => __('The plan changed to :plan', ['plan' => $value('plan')]),
+            self::SubscriptionCancelled => $value('via') === 'paystack'
+                ? __('The subscription was cancelled on Paystack; it ends on :date', ['date' => $value('date')])
+                : __(':actor cancelled the subscription; it ends on :date', ['actor' => $actor, 'date' => $value('date')]),
+            self::SubscriptionResumed => __(':actor resumed the subscription', ['actor' => $actor]),
+            self::SubscriptionExpired => __('The :what ended, so the business is now read-only', ['what' => $value('what')]),
+
             self::UserRegistered => __(':actor created an account', ['actor' => $actor]),
             self::UserLoggedIn => __(':actor signed in', ['actor' => $actor]),
             self::UserLoggedOut => __(':actor signed out', ['actor' => $actor]),
@@ -77,6 +97,8 @@ enum AuditEvent: string
             self::InvitationSent, self::InvitationResent, self::InvitationCancelled => 'envelope',
             self::MemberJoined, self::MemberRoleChanged, self::MemberRemoved, self::MemberLeft => 'users',
             self::BankAccountAdded, self::BankAccountRestored, self::BankAccountRenamed, self::BankAccountRemoved => 'building-library',
+            self::SubscriptionStarted, self::SubscriptionRenewed, self::SubscriptionPaymentFailed, self::SubscriptionPlanChangeScheduled,
+            self::SubscriptionPlanChanged, self::SubscriptionCancelled, self::SubscriptionResumed, self::SubscriptionExpired => 'banknotes',
             default => 'lock-closed',
         };
     }

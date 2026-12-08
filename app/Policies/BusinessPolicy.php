@@ -82,6 +82,15 @@ class BusinessPolicy
     }
 
     /**
+     * Determine whether the user can see and change the plan and payment card.
+     * Only the owner pays, so only the owner sees billing.
+     */
+    public function manageBilling(User $user, Business $business): Response
+    {
+        return $this->ownerOnly($user, $business);
+    }
+
+    /**
      * Any member except the owner can leave. The business would be left
      * without anyone in charge otherwise.
      */

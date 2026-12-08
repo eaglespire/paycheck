@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Web\ActivityController;
 use App\Http\Controllers\Web\BankAccountController;
+use App\Http\Controllers\Web\BillingCallbackController;
+use App\Http\Controllers\Web\BillingController;
 use App\Http\Controllers\Web\BusinessController;
 use App\Http\Controllers\Web\BusinessOverviewController;
 use App\Http\Controllers\Web\DashboardController;
@@ -22,10 +24,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('businesses/create', [BusinessController::class, 'create'])->name('businesses.create');
 
+    // Paystack sends the payer back here after checkout, with the payment's reference.
+    Route::get('billing/callback', BillingCallbackController::class)->name('billing.callback');
+
     Route::middleware('can:view,business')->group(function () {
         Route::get('b/{business}', BusinessOverviewController::class)->name('businesses.overview');
         Route::get('b/{business}/team', TeamController::class)->name('businesses.team');
         Route::get('b/{business}/bank-accounts', BankAccountController::class)->name('businesses.bank-accounts');
         Route::get('b/{business}/activity', ActivityController::class)->name('businesses.activity');
+        Route::get('b/{business}/billing', BillingController::class)->name('businesses.billing');
     });
 });

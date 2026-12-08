@@ -41,12 +41,15 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Limit how fast one person can send or try invitation links, and look up
-     * the names on bank accounts.
+     * Limit how fast one person can send or try invitation links, look up the
+     * names on bank accounts, and call Paystack through billing actions.
      */
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('invitations', fn (Request $request): Limit => Limit::perHour(config()->integer('businesses.invitations.per_hour'))
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        RateLimiter::for('billing', fn (Request $request): Limit => Limit::perMinute(10)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('bank-account-name-checks', fn (Request $request): Limit => Limit::perMinute(config()->integer('banks.name_checks.per_minute'))

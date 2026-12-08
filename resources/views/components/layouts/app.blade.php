@@ -43,6 +43,10 @@
         <div class="lg:py-2 lg:pr-2 lg:pl-64">
             <div class="min-h-[calc(100vh-3.5rem)] bg-white lg:min-h-[calc(100vh-1rem)] lg:rounded-2xl lg:shadow-xs lg:ring-1 lg:ring-gray-200/80">
                 <main class="mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 py-8 sm:px-8 lg:py-10">
+                    @if ($business)
+                        <x-subscription-notice :business="$business" />
+                    @endif
+
                     <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                         <div class="flex min-w-0 flex-col gap-1.5">
                             @if ($eyebrow)

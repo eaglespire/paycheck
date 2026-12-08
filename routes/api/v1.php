@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\InvitationController;
 use App\Http\Controllers\Api\V1\MemberController;
+use App\Http\Controllers\Api\V1\PlanController;
+use App\Http\Controllers\Api\V1\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -30,6 +32,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('verified')->group(function () {
         Route::get('banks', BankController::class)->name('banks.index');
+        Route::get('plans', PlanController::class)->name('plans.index');
 
         Route::apiResource('businesses', BusinessController::class)->only(['index', 'store', 'show']);
 
@@ -54,6 +57,19 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
 
                 Route::get('activity', ActivityController::class)->name('activity.index');
+
+                Route::prefix('subscription')
+                    ->name('subscription.')
+                    ->controller(SubscriptionController::class)
+                    ->group(function () {
+                        Route::get('/', 'show')->middleware('can:manageBilling,business')->name('show');
+                        Route::get('payments', 'payments')->middleware('can:manageBilling,business')->name('payments');
+                        Route::post('checkout', 'checkout')->middleware('throttle:billing')->name('checkout');
+                        Route::post('plan', 'changePlan')->middleware('throttle:billing')->name('change-plan');
+                        Route::post('cancel', 'cancel')->middleware('throttle:6,1')->name('cancel');
+                        Route::post('resume', 'resume')->middleware('throttle:billing')->name('resume');
+                        Route::post('card-link', 'cardLink')->middleware('throttle:billing')->name('card-link');
+                    });
 
                 Route::post('bank-accounts/lookup', [BankAccountController::class, 'lookup'])
                     ->middleware('throttle:bank-account-name-checks')

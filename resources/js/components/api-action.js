@@ -11,10 +11,12 @@ import { continueAfterSuccess, flash } from '../flash';
  *
  * - With `confirm`, the first run() only sets `confirming`; the template shows
  *   a "Yes / Cancel" step and the second run() sends the request.
- * - On success the page reloads, or visits `redirect` if given.
+ * - On success the page reloads, or visits `redirect` if given. With
+ *   `redirectFrom`, it visits the URL in that field of the response's data,
+ *   such as a payment page.
  * - run() resolves to true on success, so callers can undo optimistic UI.
  */
-export default function apiAction({ url, method = 'POST', confirm = false, redirect = null, flash: message = null }) {
+export default function apiAction({ url, method = 'POST', confirm = false, redirect = null, redirectFrom = null, flash: message = null }) {
     return {
         confirming: false,
         busy: false,
@@ -39,8 +41,9 @@ export default function apiAction({ url, method = 'POST', confirm = false, redir
 
                 if (ok) {
                     flash(message);
-                    continueAfterSuccess(redirect);
+                    continueAfterSuccess((redirectFrom && data?.data?.[redirectFrom]) || redirect);
 
+                    // Stay busy while the next page loads, so a second click can't repeat the call.
                     return true;
                 }
 

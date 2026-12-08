@@ -44,7 +44,41 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * A successful Paystack card transaction, as returned by /transaction/verify.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function paystackTransaction(array $overrides = []): array
 {
-    // ..
+    return array_replace_recursive([
+        'status' => 'success',
+        'reference' => 'PC-TEST',
+        'amount' => 2_500_000,
+        'currency' => 'NGN',
+        'paid_at' => '2026-12-08T09:30:00.000Z',
+        'metadata' => ['purpose' => 'subscription_checkout'],
+        'customer' => ['customer_code' => 'CUS_owner123', 'email' => 'owner@example.com'],
+        'authorization' => [
+            'authorization_code' => 'AUTH_reusable123',
+            'bin' => '408408',
+            'last4' => '4081',
+            'exp_month' => '12',
+            'exp_year' => '2030',
+            'card_type' => 'visa ',
+            'bank' => 'TEST BANK',
+            'brand' => 'visa',
+            'reusable' => true,
+            'signature' => 'SIG_abc',
+        ],
+    ], $overrides);
+}
+
+/**
+ * Sign a webhook body the way Paystack does, with the test secret key.
+ */
+function paystackSignature(string $payload): string
+{
+    return hash_hmac('sha512', $payload, (string) config('services.paystack.secret_key'));
 }

@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -175,6 +176,44 @@ class Business extends Model
     public function bankAccounts(): HasMany
     {
         return $this->hasMany(BankAccount::class);
+    }
+
+    /**
+     * Get the business's owner, or null if their account was deleted.
+     */
+    public function owner(): ?User
+    {
+        return $this->users()->wherePivot('role', BusinessRole::Owner)->first();
+    }
+
+    /**
+     * Get the business's subscription. Every business has one, made when the
+     * business is created.
+     *
+     * @return HasOne<Subscription, $this>
+     */
+    public function subscription(): HasOne
+    {
+        return $this->hasOne(Subscription::class);
+    }
+
+    /**
+     * Get the payments made for the business's subscription, newest first.
+     *
+     * @return HasMany<SubscriptionPayment, $this>
+     */
+    public function subscriptionPayments(): HasMany
+    {
+        return $this->hasMany(SubscriptionPayment::class);
+    }
+
+    /**
+     * Determine whether the business can add new work. Without a subscription
+     * that allows it, the business is read-only: it can view and export only.
+     */
+    public function hasActiveSubscription(): bool
+    {
+        return $this->subscription?->hasAccess() ?? false;
     }
 
     /**

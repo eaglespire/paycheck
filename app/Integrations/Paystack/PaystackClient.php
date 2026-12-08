@@ -2,6 +2,7 @@
 
 namespace App\Integrations\Paystack;
 
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
@@ -72,9 +73,114 @@ class PaystackClient
     }
 
     /**
-     * Start a request to Paystack with the secret key. Errors throw.
+     * Start a one-off card payment on Paystack's checkout page.
+     *
+     * @param  array<string, mixed>  $metadata  Our own data, returned on the payment's webhook.
+     * @return string The checkout URL to send the customer to.
+     *
+     * @throws RequestException|ConnectionException|RuntimeException
      */
-    private function request(int $timeoutSeconds = 20): PendingRequest
+    public function initializeTransaction(string $email, int $amountKobo, string $reference, string $callbackUrl, array $metadata): string
+    {
+        return (string) $this->request()->post('/transaction/initialize', [
+            'email' => $email,
+            'amount' => $amountKobo,
+            'currency' => 'NGN',
+            'reference' => $reference,
+            'callback_url' => $callbackUrl,
+            'channels' => ['card'],
+            'metadata' => $metadata,
+        ])->json('data.authorization_url');
+    }
+
+    /**
+     * Ask Paystack how a payment went.
+     *
+     * @return array<string, mixed> The transaction, including status, amount, metadata, customer and authorization.
+     *
+     * @throws RequestException|ConnectionException|RuntimeException
+     */
+    public function verifyTransaction(string $reference): array
+    {
+        return (array) $this->request()->get('/transaction/verify/'.rawurlencode($reference))->json('data');
+    }
+
+    /**
+     * Create a plan on Paystack.
+     *
+     * @return string The new plan's code.
+     *
+     * @throws RequestException|ConnectionException|RuntimeException
+     */
+    public function createPlan(string $name, int $amountKobo, string $interval): string
+    {
+        return (string) $this->request(retry: false)->post('/plan', [
+            'name' => $name,
+            'amount' => $amountKobo,
+            'interval' => $interval,
+            'currency' => 'NGN',
+        ])->json('data.plan_code');
+    }
+
+    /**
+     * Subscribe a customer to a plan with a card they have already paid with.
+     *
+     * @return array<string, mixed> The subscription, including subscription_code, email_token and next_payment_date.
+     *
+     * @throws RequestException|ConnectionException|RuntimeException
+     */
+    public function createSubscription(string $customerCode, string $planCode, string $authorizationCode, CarbonInterface $startDate): array
+    {
+        return (array) $this->request(retry: false)->post('/subscription', [
+            'customer' => $customerCode,
+            'plan' => $planCode,
+            'authorization' => $authorizationCode,
+            'start_date' => $startDate->toIso8601String(),
+        ])->json('data');
+    }
+
+    /**
+     * Get a subscription's current state from Paystack.
+     *
+     * @return array<string, mixed> Including status and next_payment_date.
+     *
+     * @throws RequestException|ConnectionException|RuntimeException
+     */
+    public function fetchSubscription(string $subscriptionCode): array
+    {
+        return (array) $this->request()->get('/subscription/'.rawurlencode($subscriptionCode))->json('data');
+    }
+
+    /**
+     * Stop a subscription from renewing.
+     *
+     * @throws RequestException|ConnectionException|RuntimeException
+     */
+    public function disableSubscription(string $subscriptionCode, string $emailToken): void
+    {
+        $this->request()->post('/subscription/disable', [
+            'code' => $subscriptionCode,
+            'token' => $emailToken,
+        ]);
+    }
+
+    /**
+     * Get a Paystack page where the customer can change the card a subscription uses.
+     *
+     * @throws RequestException|ConnectionException|RuntimeException
+     */
+    public function subscriptionCardUpdateLink(string $subscriptionCode): string
+    {
+        return (string) $this->request()->get('/subscription/'.rawurlencode($subscriptionCode).'/manage/link')->json('data.link');
+    }
+
+    /**
+     * Start a request to Paystack with the secret key. Errors throw.
+     *
+     * Pass retry: false for calls that create something without a reference of
+     * ours, where repeating a call whose answer was lost could create it twice.
+     */
+    private function request(int $timeoutSeconds = 20, bool $retry = true): PendingRequest
     {
         $secretKey = config('services.paystack.secret_key');
 
@@ -86,7 +192,7 @@ class PaystackClient
             ->withToken($secretKey)
             ->acceptJson()
             ->timeout($timeoutSeconds)
-            ->retry(2, 500, fn (Throwable $exception): bool => $exception instanceof ConnectionException
+            ->retry($retry ? 2 : 1, 500, fn (Throwable $exception): bool => $exception instanceof ConnectionException
                 || ($exception instanceof RequestException && $exception->response->serverError()), throw: false)
             ->throw();
     }
