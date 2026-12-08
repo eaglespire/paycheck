@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\BusinessRole;
+use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\BusinessInvitation;
 use App\Models\User;
@@ -136,5 +137,20 @@ it('marks the invite step done once the owner has invited someone', function () 
 
     $this->actingAs($owner)->get(route('businesses.overview', $business))
         ->assertSee('Your team is on its way.')
+        ->assertSee('3/5');
+});
+
+it('marks the bank account step done once the business has an account', function () {
+    $owner = User::factory()->create();
+    $business = Business::factory()->withMember($owner)->create();
+
+    $this->actingAs($owner)->get(route('businesses.overview', $business))
+        ->assertSee('The account your customers pay into.')
+        ->assertSee('2/5');
+
+    BankAccount::factory()->for($business)->create();
+
+    $this->actingAs($owner)->get(route('businesses.overview', $business))
+        ->assertSee('Your account is ready for statements.')
         ->assertSee('3/5');
 });

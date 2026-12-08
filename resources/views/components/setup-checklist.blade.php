@@ -1,4 +1,4 @@
-@props(['business' => null, 'hasInvitedTeam' => false])
+@props(['business' => null, 'hasInvitedTeam' => false, 'hasBankAccount' => false])
 
 @php
     $steps = [
@@ -27,8 +27,10 @@
         [
             'icon' => 'building-library',
             'title' => __('Add a bank account'),
-            'description' => __('The account your customers pay into.'),
-            'done' => false,
+            'description' => $hasBankAccount ? __('Your account is ready for statements.') : __('The account your customers pay into.'),
+            'done' => $hasBankAccount,
+            'href' => $business ? route('businesses.bank-accounts', [$business, 'add' => 1]) : null,
+            'action' => __('Add account'),
         ],
         [
             'icon' => 'arrow-up-tray',

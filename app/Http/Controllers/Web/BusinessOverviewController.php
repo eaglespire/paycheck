@@ -33,6 +33,7 @@ class BusinessOverviewController extends Controller
             'members' => $members,
             'pendingInvitationCount' => $pendingInvitationCount,
             'hasInvitedTeam' => $members->count() > 1 || $pendingInvitationCount > 0,
+            'hasBankAccount' => $isOwner && $business->bankAccounts()->exists(),
             'financialYear' => $business->financialYear($now),
             'turnoverThresholdKobo' => config()->integer('tax.small_company.turnover_threshold_kobo'),
             // Filled in from bank statements once StatementIQ lands; null means "not tracked yet".

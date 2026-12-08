@@ -56,6 +56,19 @@ class BusinessPolicy
     }
 
     /**
+     * The owner and the accountant can add, rename and remove bank accounts.
+     * Staff can see them but not change them.
+     */
+    public function manageBankAccounts(User $user, Business $business): Response
+    {
+        return match ($user->roleIn($business)) {
+            BusinessRole::Owner, BusinessRole::Accountant => Response::allow(),
+            null => Response::denyAsNotFound(),
+            default => Response::deny(__('Only the owner or the accountant can change bank accounts.')),
+        };
+    }
+
+    /**
      * Any member except the owner can leave. The business would be left
      * without anyone in charge otherwise.
      */

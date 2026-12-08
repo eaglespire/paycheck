@@ -69,6 +69,26 @@ class BankAccount extends Model
     }
 
     /**
+     * Get the account number grouped for reading aloud, like "0123 456 789".
+     */
+    public function formattedAccountNumber(): string
+    {
+        if (strlen($this->account_number) !== 10) {
+            return $this->account_number;
+        }
+
+        return substr($this->account_number, 0, 4).' '.substr($this->account_number, 4, 3).' '.substr($this->account_number, 7);
+    }
+
+    /**
+     * Determine whether StatementIQ can read this bank's PDF statements yet.
+     */
+    public function supportsStatementImport(): bool
+    {
+        return config()->boolean("banks.{$this->bank}.statement_import", false);
+    }
+
+    /**
      * Get the business that owns the account.
      *
      * @return BelongsTo<Business, $this>

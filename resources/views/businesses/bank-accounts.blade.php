@@ -1,0 +1,279 @@
+@php
+    /*
+     * A coloured initial badge per bank, so accounts are easy to tell apart at a glance.
+     * Banks missing here fall back to grey with the first two letters of their name.
+     */
+    $bankBadges = [
+        'gtbank' => ['GT', 'bg-orange-600'],
+        'access' => ['AB', 'bg-amber-500'],
+        'zenith' => ['ZB', 'bg-red-600'],
+        'first_bank' => ['FB', 'bg-blue-900'],
+        'uba' => ['UBA', 'bg-red-700'],
+        'moniepoint' => ['MP', 'bg-blue-600'],
+        'opay' => ['OP', 'bg-emerald-600'],
+        'kuda' => ['KU', 'bg-violet-700'],
+    ];
+
+    $subtleButton = 'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-100 hover:text-gray-950 disabled:opacity-60';
+    $dangerButton = 'inline-flex h-9 items-center rounded-lg bg-red-600 px-3 text-sm font-semibold text-white shadow-xs transition hover:bg-red-700 disabled:opacity-60';
+    $secondaryButton = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-gray-700 shadow-xs ring-1 ring-gray-300 transition hover:bg-gray-50';
+    $primaryButton = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-700 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgb(255_255_255/0.14),0_1px_2px_0_rgb(0_0_0/0.1)] ring-1 ring-brand-800 transition hover:bg-brand-800 disabled:opacity-60';
+    $selectClasses = 'block h-11 w-full appearance-none rounded-lg border border-gray-300 bg-white pr-10 pl-3.5 text-base text-gray-950 shadow-xs transition hover:border-gray-400 focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 focus:outline-none';
+@endphp
+
+<x-layouts.app :title="__('Bank accounts')" :business="$business" :eyebrow="$business->name">
+    <x-slot:description>
+        {{ __('The accounts your customers pay into. We use them to read your statements and confirm payments.') }}
+    </x-slot:description>
+
+    @if ($canManageBankAccounts && $bankAccounts->isNotEmpty())
+        <x-slot:actions>
+            <button type="button" x-data @click="$dispatch('open-add-account')" class="{{ $primaryButton }}">
+                <x-icon name="plus" class="size-4" />
+                {{ __('Add account') }}
+            </button>
+        </x-slot:actions>
+    @endif
+
+    <div
+        x-data="{ adding: @js($openAddOnLoad) }"
+        @open-add-account.window="adding = true"
+        @keydown.escape.window="adding = false"
+        class="flex flex-col gap-6"
+    >
+        @if ($bankAccounts->isEmpty())
+            {{-- Empty state --}}
+            <section class="flex flex-col items-center gap-4 rounded-2xl bg-white px-6 py-16 text-center shadow-xs ring-1 ring-gray-200">
+                <span class="grid size-14 place-items-center rounded-2xl bg-brand-50 text-brand-700 ring-1 ring-brand-600/15">
+                    <x-icon name="building-library" class="size-7" />
+                </span>
+                <div class="flex max-w-sm flex-col gap-1">
+                    <h2 class="text-base font-semibold text-gray-950">{{ __('Add the accounts your customers pay into') }}</h2>
+                    <p class="text-sm text-gray-500">
+                        {{ $canManageBankAccounts
+                            ? __('Add each business account once. You’ll upload its statements and check payments against it.')
+                            : __('No bank accounts yet. The owner or your accountant can add them.') }}
+                    </p>
+                </div>
+                @if ($canManageBankAccounts)
+                    <button type="button" @click="adding = true" class="{{ $primaryButton }} mt-1">
+                        <x-icon name="plus" class="size-4" />
+                        {{ __('Add your first account') }}
+                    </button>
+                @endif
+            </section>
+        @else
+            {{-- Accounts --}}
+            <section class="overflow-hidden rounded-2xl bg-white shadow-xs ring-1 ring-gray-200">
+                <div class="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
+                    <h2 class="flex items-center gap-2 text-base font-semibold text-gray-950">
+                        {{ __('Accounts') }}
+                        <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600 tabular-nums">{{ $bankAccounts->count() }}</span>
+                    </h2>
+                </div>
+
+                <div class="hidden grid-cols-[minmax(0,1fr)_10rem_12rem_10rem] gap-4 border-b border-gray-100 bg-gray-50/60 px-5 py-2.5 text-xs font-medium text-gray-500 md:grid">
+                    <span>{{ __('Account') }}</span>
+                    <span>{{ __('Account number') }}</span>
+                    <span>{{ __('Statements') }}</span>
+                    <span class="sr-only">{{ __('Actions') }}</span>
+                </div>
+
+                <ul class="divide-y divide-gray-100">
+                    @foreach ($bankAccounts as $bankAccount)
+                        @php
+                            [$initials, $badgeColour] = $bankBadges[$bankAccount->bank] ?? [mb_strtoupper(mb_substr($bankAccount->bankName(), 0, 2)), 'bg-gray-500'];
+                            $accountUrl = route('api.v1.businesses.bank-accounts.update', [$business, $bankAccount]);
+                        @endphp
+
+                        <li class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-5 py-4 md:grid-cols-[minmax(0,1fr)_10rem_12rem_10rem]">
+                            {{-- Account --}}
+                            <div class="flex min-w-0 items-center gap-3">
+                                <span class="grid size-10 shrink-0 place-items-center rounded-xl text-[0.7rem] font-bold tracking-wide text-white shadow-xs {{ $badgeColour }}" aria-hidden="true">{{ $initials }}</span>
+                                <div class="min-w-0">
+                                    <p class="truncate text-sm font-semibold text-gray-950">{{ $bankAccount->account_name }}</p>
+                                    <p class="truncate text-sm text-gray-500">{{ $bankAccount->bankName() }}</p>
+                                </div>
+                            </div>
+
+                            {{-- Account number, click to copy --}}
+                            <div x-data="{ copied: false }" class="max-md:col-start-1 max-md:row-start-2 max-md:pl-13">
+                                <button
+                                    type="button"
+                                    @click="navigator.clipboard.writeText(@js($bankAccount->account_number)).then(() => { copied = true; setTimeout(() => copied = false, 1500) })"
+                                    class="group inline-flex items-center gap-2 rounded-md text-sm font-medium text-gray-950 tabular-nums tracking-wide focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+                                    title="{{ __('Copy account number') }}"
+                                >
+                                    <span>{{ $bankAccount->formattedAccountNumber() }}</span>
+                                    <span x-show="! copied" class="text-xs font-semibold text-gray-400 opacity-0 transition group-hover:opacity-100 group-focus-visible:opacity-100">{{ __('Copy') }}</span>
+                                    <span x-cloak x-show="copied" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-700" role="status">
+                                        <x-icon name="check" class="size-3.5" stroke-width="2.5" />
+                                        {{ __('Copied') }}
+                                    </span>
+                                </button>
+                            </div>
+
+                            {{-- Statements --}}
+                            <div class="hidden md:block">
+                                @if ($bankAccount->supportsStatementImport())
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-600/15">
+                                        <x-icon name="check-circle" class="size-3.5" />
+                                        {{ __('Ready to upload') }}
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200">
+                                        <x-icon name="clock" class="size-3.5 text-gray-400" />
+                                        {{ __('Coming soon') }}
+                                    </span>
+                                @endif
+                            </div>
+
+                            {{-- Actions --}}
+                            <div class="flex justify-end max-md:col-start-2 max-md:row-span-2 max-md:row-start-1">
+                                @if ($canManageBankAccounts)
+                                    <div class="flex items-start gap-1">
+                                        <div x-data="{ renaming: false }" @keydown.escape.window="renaming = false">
+                                            <button type="button" @click="renaming = true" class="{{ $subtleButton }}">{{ __('Rename') }}</button>
+
+                                            <x-dialog show="renaming" :label="__('Rename account')" class="max-w-md!">
+                                                <form
+                                                    x-data="apiForm({
+                                                        url: @js($accountUrl),
+                                                        method: 'PATCH',
+                                                        fields: { account_name: @js($bankAccount->account_name) },
+                                                        flash: @js(__('Account renamed to :account_name.')),
+                                                    })"
+                                                    x-init="$watch('renaming', (open) => open ? $nextTick(() => $refs.renameInput.select()) : (form.account_name = @js($bankAccount->account_name), errors = {}))"
+                                                    @submit.prevent="submit"
+                                                    novalidate
+                                                >
+                                                    <div class="flex flex-col gap-5 p-6">
+                                                        <div class="flex flex-col gap-1">
+                                                            <h2 class="text-base font-semibold text-gray-950">{{ __('Rename account') }}</h2>
+                                                            <p class="text-sm text-gray-500">{{ __(':bank · :number', ['bank' => $bankAccount->bankName(), 'number' => $bankAccount->formattedAccountNumber()]) }}</p>
+                                                        </div>
+
+                                                        <x-form.input name="account_name" model="form.account_name" :label="__('Account name')" :hint="__('To change the bank or number, remove this account and add the right one.')" autocomplete="off" x-ref="renameInput" />
+                                                        <p x-cloak x-show="message" x-text="message" role="alert" class="-mt-3 text-sm text-red-600"></p>
+                                                    </div>
+
+                                                    <div class="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50/70 px-6 py-4 sm:flex-row sm:justify-end">
+                                                        <button type="button" @click="renaming = false" class="{{ $secondaryButton }}">{{ __('Cancel') }}</button>
+                                                        <button type="submit" :disabled="submitting" class="{{ $primaryButton }}">
+                                                            <span x-text="submitting ? @js(__('Saving…')) : @js(__('Save'))">{{ __('Save') }}</span>
+                                                        </button>
+                                                    </div>
+                                                </form>
+                                            </x-dialog>
+                                        </div>
+
+                                        <div x-data="apiAction({ url: @js($accountUrl), method: 'DELETE', confirm: true, flash: @js(__(':name was removed.', ['name' => $bankAccount->account_name])) })" class="flex flex-col items-end">
+                                            <div class="flex items-center gap-1.5">
+                                                <button type="button" x-show="! confirming" @click="run()" class="{{ $subtleButton }} hover:text-red-600!">{{ __('Remove') }}</button>
+                                                <template x-if="confirming">
+                                                    <span class="flex items-center gap-1.5">
+                                                        <button type="button" @click="cancel()" class="{{ $subtleButton }}">{{ __('Keep') }}</button>
+                                                        <button type="button" @click="run()" :disabled="busy" class="{{ $dangerButton }}">{{ __('Remove') }}</button>
+                                                    </span>
+                                                </template>
+                                            </div>
+                                            <p x-cloak x-show="error" x-text="error" class="mt-1.5 text-right text-sm text-red-600" role="alert"></p>
+                                        </div>
+                                    </div>
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
+        {{-- Notes --}}
+        <div class="flex items-start gap-3 rounded-2xl bg-gray-50 px-5 py-4 ring-1 ring-gray-200/70">
+            <x-icon name="information-circle" class="mt-px size-5 shrink-0 text-gray-400" />
+            <p class="text-sm text-gray-600">
+                {{ __('Removing an account keeps its transactions, and they still count toward your turnover. Add the account again at any time to bring it back.') }}
+                @unless ($canManageBankAccounts)
+                    {{ __('Need an account added or changed? Ask the owner or your accountant.') }}
+                @endunless
+            </p>
+        </div>
+
+        {{-- Add dialog --}}
+        @if ($canManageBankAccounts)
+            <x-dialog show="adding" :label="__('Add a bank account')" class="max-w-lg!">
+                <form
+                    x-data="apiForm({
+                        url: @js(route('api.v1.businesses.bank-accounts.store', $business)),
+                        fields: { bank: '', account_number: '', account_name: @js($business->name) },
+                        flash: @js(__(':account_name was added.')),
+                    })"
+                    x-init="$watch('adding', (open) => open && $nextTick(() => $refs.bankSelect.focus())); adding && $nextTick(() => $refs.bankSelect.focus())"
+                    @submit.prevent="submit"
+                    novalidate
+                >
+                    <div class="flex items-start justify-between gap-4 px-6 pt-6">
+                        <div class="flex items-start gap-4">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-700 ring-1 ring-brand-600/15">
+                                <x-icon name="building-library" class="size-5" />
+                            </span>
+                            <div>
+                                <h2 class="text-base font-semibold text-gray-950">{{ __('Add a bank account') }}</h2>
+                                <p class="text-sm text-gray-500">{{ __('Use the account your customers pay into.') }}</p>
+                            </div>
+                        </div>
+                        <button type="button" @click="adding = false" class="-mt-1 -mr-2 grid size-8 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600">
+                            <x-icon name="x-mark" class="size-4" />
+                            <span class="sr-only">{{ __('Close') }}</span>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-5 px-6 py-6">
+                        <div class="flex flex-col gap-2">
+                            <label for="bank" class="text-sm font-medium text-gray-800">{{ __('Bank') }}</label>
+                            <div class="relative">
+                                <select
+                                    id="bank"
+                                    x-model="form.bank"
+                                    x-ref="bankSelect"
+                                    :aria-invalid="hasError('bank')"
+                                    aria-describedby="bank-error"
+                                    :class="{ 'border-red-400! focus:border-red-500! focus:ring-red-500/10!': hasError('bank'), 'text-gray-400!': form.bank === '' }"
+                                    class="{{ $selectClasses }}"
+                                >
+                                    <option value="" disabled>{{ __('Choose a bank') }}</option>
+                                    @foreach ($banks as $bankKey => $bankName)
+                                        <option value="{{ $bankKey }}" class="text-gray-950">{{ $bankName }}</option>
+                                    @endforeach
+                                </select>
+                                <x-icon name="chevron-up-down" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-400" />
+                            </div>
+                            <p id="bank-error" x-cloak x-show="hasError('bank')" class="flex items-start gap-1.5 text-sm text-red-600">
+                                <x-icon name="exclamation-circle" class="mt-px size-4" />
+                                <span x-text="errors.bank"></span>
+                            </p>
+                        </div>
+
+                        <x-form.input name="account_number" model="form.account_number" :label="__('Account number')" placeholder="0123456789" inputmode="numeric" autocomplete="off" maxlength="13" class="tabular-nums tracking-wide" />
+
+                        <x-form.input name="account_name" model="form.account_name" :label="__('Account name')" :hint="__('As it appears on your bank statement.')" autocomplete="off" />
+
+                        <p x-cloak x-show="message" x-text="message" role="alert" class="text-sm text-red-600"></p>
+                    </div>
+
+                    <div class="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50/70 px-6 py-4 sm:flex-row sm:justify-end">
+                        <button type="button" @click="adding = false" class="{{ $secondaryButton }}">{{ __('Cancel') }}</button>
+                        <button type="submit" :disabled="submitting" class="{{ $primaryButton }}">
+                            <svg x-cloak x-show="submitting" class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3" />
+                                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                            </svg>
+                            <x-icon x-show="! submitting" name="plus" class="size-4" />
+                            <span x-text="submitting ? @js(__('Adding…')) : @js(__('Add account'))">{{ __('Add account') }}</span>
+                        </button>
+                    </div>
+                </form>
+            </x-dialog>
+        @endif
+    </div>
+</x-layouts.app>

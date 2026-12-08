@@ -22,6 +22,7 @@
         <x-nav.link icon="home" :href="$overviewUrl" :active="request()->routeIs('dashboard', 'businesses.overview')">{{ __('Overview') }}</x-nav.link>
         @if ($business)
             <x-nav.link icon="users" :href="route('businesses.team', $business)" :active="request()->routeIs('businesses.team')">{{ __('Team') }}</x-nav.link>
+            <x-nav.link icon="building-library" :href="route('businesses.bank-accounts', $business)" :active="request()->routeIs('businesses.bank-accounts')">{{ __('Bank accounts') }}</x-nav.link>
         @endif
 
         <p class="mt-6 mb-1.5 px-2.5 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Modules') }}</p>

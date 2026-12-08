@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AcceptInvitationController;
+use App\Http\Controllers\Api\V1\BankAccountController;
+use App\Http\Controllers\Api\V1\BankController;
 use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\InvitationController;
@@ -26,6 +28,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ->name('invitations.accept');
 
     Route::middleware('verified')->group(function () {
+        Route::get('banks', BankController::class)->name('banks.index');
+
         Route::apiResource('businesses', BusinessController::class)->only(['index', 'store', 'show']);
 
         Route::prefix('businesses/{business}')
@@ -47,6 +51,10 @@ Route::middleware('auth:sanctum')->group(function () {
                     ->middleware('throttle:invitations')
                     ->name('invitations.resend');
                 Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
+
+                Route::apiResource('bank-accounts', BankAccountController::class)
+                    ->only(['index', 'store', 'update', 'destroy'])
+                    ->parameters(['bank-accounts' => 'bankAccount']);
             });
     });
 });

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\BankAccountController;
 use App\Http\Controllers\Web\BusinessController;
 use App\Http\Controllers\Web\BusinessOverviewController;
 use App\Http\Controllers\Web\DashboardController;
@@ -23,5 +24,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('can:view,business')->group(function () {
         Route::get('b/{business}', BusinessOverviewController::class)->name('businesses.overview');
         Route::get('b/{business}/team', TeamController::class)->name('businesses.team');
+        Route::get('b/{business}/bank-accounts', BankAccountController::class)->name('businesses.bank-accounts');
     });
 });

@@ -39,7 +39,7 @@
 
             {{-- Setting up the business is the owner's job, so only they see the checklist. --}}
             @if ($isOwner)
-                <x-setup-checklist :business="$business" :has-invited-team="$hasInvitedTeam" />
+                <x-setup-checklist :business="$business" :has-invited-team="$hasInvitedTeam" :has-bank-account="$hasBankAccount" />
             @endif
         </div>
 

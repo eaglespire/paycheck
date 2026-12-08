@@ -24,7 +24,7 @@ class TransactionFactory extends Factory
     {
         return [
             'bank_account_id' => BankAccount::factory(),
-            'business_id' => fn (array $attributes) => BankAccount::query()->whereKey($attributes['bank_account_id'])->value('business_id'),
+            'business_id' => fn (array $attributes) => BankAccount::withTrashed()->whereKey($attributes['bank_account_id'])->value('business_id'),
             'upload_id' => null,
             'category_id' => null,
             'direction' => TransactionDirection::Credit,
