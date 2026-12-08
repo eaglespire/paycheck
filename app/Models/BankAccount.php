@@ -21,6 +21,8 @@ use Illuminate\Support\Carbon;
  * @property int $business_id
  * @property int $bank_id
  * @property string $account_name
+ * @property string|null $verified_account_name
+ * @property Carbon|null $name_verified_at
  * @property string $account_number
  * @property string $currency
  * @property Carbon|null $created_at
@@ -29,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property-read Business $business
  * @property-read Bank $bank
  */
-#[Fillable(['bank_id', 'account_name', 'account_number', 'currency'])]
+#[Fillable(['bank_id', 'account_name', 'verified_account_name', 'name_verified_at', 'account_number', 'currency'])]
 class BankAccount extends Model
 {
     /** @use HasFactory<BankAccountFactory> */
@@ -43,6 +45,18 @@ class BankAccount extends Model
     protected $attributes = [
         'currency' => 'NGN',
     ];
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'name_verified_at' => 'datetime',
+        ];
+    }
 
     /**
      * Get the columns that should receive a unique identifier.
@@ -72,6 +86,14 @@ class BankAccount extends Model
         }
 
         return substr($this->account_number, 0, 4).' '.substr($this->account_number, 4, 3).' '.substr($this->account_number, 7);
+    }
+
+    /**
+     * Determine whether the bank confirmed the name on this account through Paystack.
+     */
+    public function isNameVerified(): bool
+    {
+        return $this->name_verified_at !== null && $this->verified_account_name !== null;
     }
 
     /**

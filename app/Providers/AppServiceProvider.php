@@ -35,11 +35,15 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Limit how fast one person can send or try invitation links.
+     * Limit how fast one person can send or try invitation links, and look up
+     * the names on bank accounts.
      */
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('invitations', fn (Request $request): Limit => Limit::perHour(config()->integer('businesses.invitations.per_hour'))
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        RateLimiter::for('bank-account-name-checks', fn (Request $request): Limit => Limit::perMinute(config()->integer('banks.name_checks.per_minute'))
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
     }
 

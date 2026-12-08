@@ -27,6 +27,7 @@ class BankFactory extends Factory
             'currency' => 'NGN',
             'paystack_id' => fake()->unique()->numberBetween(1, 1_000_000),
             'is_active' => true,
+            'supports_transfer' => true,
         ];
     }
 
@@ -58,6 +59,16 @@ class BankFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'currency' => 'USD',
+        ]);
+    }
+
+    /**
+     * Indicate that the bank doesn't take transfers, so account names can't be looked up.
+     */
+    public function withoutTransfers(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'supports_transfer' => false,
         ]);
     }
 }

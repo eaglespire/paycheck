@@ -38,4 +38,15 @@ class BankAccountFactory extends Factory
             'currency' => $bank->currency,
         ]);
     }
+
+    /**
+     * Indicate that the bank confirmed the name on the account.
+     */
+    public function nameVerified(?string $verifiedAccountName = null): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'verified_account_name' => $verifiedAccountName ?? mb_strtoupper($attributes['account_name']),
+            'name_verified_at' => now(),
+        ]);
+    }
 }

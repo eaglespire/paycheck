@@ -105,3 +105,15 @@ it('fails the banks:sync command without changing anything when Paystack is down
         ->expectsOutputToContain('Could not sync banks')
         ->assertFailed();
 });
+
+it('records which banks take transfers, so their account names can be checked', function () {
+    Http::fake(['api.paystack.co/bank?*' => Http::response(['status' => true, 'data' => [
+        paystackBank(9, 'guaranty-trust-bank', 'Guaranty Trust Bank', '058'),
+        [...paystackBank(400, 'tiny-mfb', 'Tiny MFB', '50999'), 'supports_transfer' => false],
+    ], 'meta' => ['next' => null]])]);
+
+    app(SyncBanks::class)->handle();
+
+    expect(Bank::where('slug', 'guaranty-trust-bank')->sole()->supports_transfer)->toBeTrue()
+        ->and(Bank::where('slug', 'tiny-mfb')->sole()->supports_transfer)->toBeFalse();
+});

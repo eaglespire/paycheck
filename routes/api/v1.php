@@ -52,9 +52,13 @@ Route::middleware('auth:sanctum')->group(function () {
                     ->name('invitations.resend');
                 Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
 
+                Route::post('bank-accounts/lookup', [BankAccountController::class, 'lookup'])
+                    ->middleware('throttle:bank-account-name-checks')
+                    ->name('bank-accounts.lookup');
                 Route::apiResource('bank-accounts', BankAccountController::class)
                     ->only(['index', 'store', 'update', 'destroy'])
-                    ->parameters(['bank-accounts' => 'bankAccount']);
+                    ->parameters(['bank-accounts' => 'bankAccount'])
+                    ->middlewareFor('store', 'throttle:bank-account-name-checks');
             });
     });
 });

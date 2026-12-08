@@ -22,6 +22,8 @@ class BankAccountResource extends JsonResource
             'id' => $this->ulid,
             'bank' => new BankResource($this->bank),
             'account_name' => $this->account_name,
+            'verified_account_name' => $this->verified_account_name,
+            'name_verified_at' => $this->name_verified_at?->toIso8601String(),
             'account_number' => $this->account_number,
             'currency' => $this->currency,
             'created_at' => $this->created_at?->toIso8601String(),

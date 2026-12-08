@@ -50,9 +50,28 @@ class PaystackClient
     }
 
     /**
+     * Get the name a bank holds for a Nigerian account number.
+     *
+     * Paystack answers 422 when the bank can't find the number. In test mode it
+     * allows only three real lookups a day, then answers 429.
+     *
+     * @throws RequestException when Paystack answers with an error
+     * @throws ConnectionException when Paystack can't be reached in time
+     */
+    public function resolveAccountName(string $accountNumber, string $bankCode): string
+    {
+        $response = $this->request(timeoutSeconds: 10)->get('/bank/resolve', [
+            'account_number' => $accountNumber,
+            'bank_code' => $bankCode,
+        ]);
+
+        return trim((string) preg_replace('/\s+/', ' ', (string) $response->json('data.account_name')));
+    }
+
+    /**
      * Start a request to Paystack with the secret key. Errors throw.
      */
-    private function request(): PendingRequest
+    private function request(int $timeoutSeconds = 20): PendingRequest
     {
         $secretKey = config('services.paystack.secret_key');
 
@@ -63,7 +82,7 @@ class PaystackClient
         return Http::baseUrl(config()->string('services.paystack.base_url'))
             ->withToken($secretKey)
             ->acceptJson()
-            ->timeout(20)
+            ->timeout($timeoutSeconds)
             ->retry(2, 500, fn (Throwable $exception): bool => $exception instanceof ConnectionException
                 || ($exception instanceof RequestException && $exception->response->serverError()), throw: false)
             ->throw();

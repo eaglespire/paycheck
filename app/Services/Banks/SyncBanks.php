@@ -43,6 +43,7 @@ class SyncBanks
                     'currency' => $listedBank['currency'] ?? 'NGN',
                     'paystack_id' => $listedBank['id'],
                     'is_active' => (bool) ($listedBank['active'] ?? true),
+                    'supports_transfer' => (bool) ($listedBank['supports_transfer'] ?? true),
                 ]);
 
                 if ($bank->wasRecentlyCreated) {

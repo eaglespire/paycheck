@@ -25,10 +25,11 @@ use Illuminate\Support\Carbon;
  * @property string $currency
  * @property int|null $paystack_id
  * @property bool $is_active
+ * @property bool $supports_transfer
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['slug', 'name', 'code', 'currency', 'paystack_id', 'is_active'])]
+#[Fillable(['slug', 'name', 'code', 'currency', 'paystack_id', 'is_active', 'supports_transfer'])]
 class Bank extends Model
 {
     /** @use HasFactory<BankFactory> */
@@ -62,6 +63,7 @@ class Bank extends Model
         return [
             'paystack_id' => 'integer',
             'is_active' => 'boolean',
+            'supports_transfer' => 'boolean',
         ];
     }
 
@@ -163,6 +165,17 @@ class Bank extends Model
     public function supportsStatementImport(): bool
     {
         return in_array($this->slug, config()->array('banks.statement_import'), true);
+    }
+
+    /**
+     * Determine whether Paystack can look up the name on an account at this bank.
+     *
+     * Lookups only work for naira accounts at banks that take transfers, so a
+     * Zenith Bank (USD) account can't be checked.
+     */
+    public function supportsNameCheck(): bool
+    {
+        return $this->currency === 'NGN' && $this->supports_transfer;
     }
 
     /**

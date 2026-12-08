@@ -82,4 +82,20 @@ return [
         'zenith-bank-usd' => ['short_name' => 'Zenith Bank (USD)', 'logo' => 'zenith-bank.png'],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Account name checks
+    |--------------------------------------------------------------------------
+    |
+    | How many account names one person can look up per minute, so nobody can
+    | use us to look up strangers' names in bulk, and how long an answer is
+    | remembered so adding the account straight after doesn't ask Paystack again.
+    |
+    */
+
+    'name_checks' => [
+        'per_minute' => 10,
+        'remember_minutes' => 10,
+    ],
+
 ];

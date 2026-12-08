@@ -32,5 +32,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="PAYSTACK_PUBLIC_KEY" value="pk_test_fake"/>
+        <env name="PAYSTACK_SECRET_KEY" value="sk_test_fake"/>
+        <env name="PAYSTACK_BASE_URL" value="https://api.paystack.co"/>
     </php>
 </phpunit>

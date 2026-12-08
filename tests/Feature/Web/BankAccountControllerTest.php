@@ -51,6 +51,31 @@ it('marks an account that holds dollars and falls back to initials for a bank wi
         ->assertDontSee('images/banks/taj-bank.png');
 });
 
+it('marks accounts whose name the bank confirmed', function () {
+    $owner = User::factory()->create();
+    $business = Business::factory()->withMember($owner)->create();
+    $gtbank = Bank::factory()->slug('guaranty-trust-bank', 'Guaranty Trust Bank')->create();
+    BankAccount::factory()->for($business)->atBank($gtbank)->nameVerified('BAKARE LOGISTICS LIMITED')->create(['account_name' => 'Bakare Logistics Ltd']);
+
+    $this->actingAs($owner)
+        ->get(route('businesses.bank-accounts', $business))
+        ->assertOk()
+        ->assertSee('Verified')
+        ->assertSee('GTBank confirmed this account belongs to BAKARE LOGISTICS LIMITED.');
+});
+
+it('leaves unconfirmed accounts unmarked, and wires the add form to the name lookup', function () {
+    $owner = User::factory()->create();
+    $business = Business::factory()->withMember($owner)->create();
+    BankAccount::factory()->for($business)->create(['account_name' => 'Bakare Logistics Ltd']);
+
+    $this->actingAs($owner)
+        ->get(route('businesses.bank-accounts', $business))
+        ->assertOk()
+        ->assertDontSee('confirmed this account belongs to')
+        ->assertSee(Js::from(route('api.v1.businesses.bank-accounts.lookup', $business))->toHtml(), escape: false);
+});
+
 it('shows staff the accounts without any controls', function () {
     $staff = User::factory()->create();
     $business = Business::factory()->withMember($staff, BusinessRole::Staff)->create();

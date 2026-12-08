@@ -6,9 +6,17 @@ use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\Transaction;
 use App\Models\User;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     $this->gtbank = Bank::factory()->slug('guaranty-trust-bank', 'Guaranty Trust Bank')->create(['code' => '058']);
+
+    // Paystack's answer to account name lookups. Tests change it by replacing this closure.
+    $this->paystackAnswer = fn () => Http::response(['status' => true, 'message' => 'Account number resolved', 'data' => [
+        'account_number' => '0123456789', 'account_name' => 'BAKARE LOGISTICS LIMITED', 'bank_id' => 9,
+    ]]);
+    Http::fake(['api.paystack.co/bank/resolve*' => fn () => ($this->paystackAnswer)()]);
 });
 
 describe('index', function () {
@@ -30,7 +38,7 @@ describe('index', function () {
     it('lists the business’s accounts in the order they were added, to any member', function () {
         $staff = User::factory()->create();
         $business = Business::factory()->withMember($staff, BusinessRole::Staff)->create();
-        $first = BankAccount::factory()->for($business)->atBank($this->gtbank)->create([
+        $first = BankAccount::factory()->for($business)->atBank($this->gtbank)->nameVerified('BAKARE LOGISTICS LIMITED')->create([
             'account_name' => 'Bakare Logistics Ltd',
             'account_number' => '0123456789',
         ]);
@@ -55,11 +63,108 @@ describe('index', function () {
                     'statement_import' => false,
                 ],
                 'account_name' => 'Bakare Logistics Ltd',
+                'verified_account_name' => 'BAKARE LOGISTICS LIMITED',
+                'name_verified_at' => $first->name_verified_at->toIso8601String(),
                 'account_number' => '0123456789',
                 'currency' => 'NGN',
                 'created_at' => $first->created_at->toIso8601String(),
             ])
-            ->assertJsonPath('data.1.id', $second->ulid);
+            ->assertJsonPath('data.1.id', $second->ulid)
+            ->assertJsonPath('data.1.verified_account_name', null);
+    });
+});
+
+describe('lookup', function () {
+    it('returns the name the bank holds for the account', function () {
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), [
+                'bank' => 'guaranty-trust-bank',
+                'account_number' => '0123 456-789',
+            ])
+            ->assertOk()
+            ->assertExactJson(['data' => [
+                'status' => 'verified',
+                'account_name' => 'BAKARE LOGISTICS LIMITED',
+                'message' => 'GTBank confirmed the name on this account.',
+            ]]);
+
+        Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'https://api.paystack.co/bank/resolve')
+            && $request['account_number'] === '0123456789'
+            && $request['bank_code'] === '058'
+            && $request->hasHeader('Authorization', 'Bearer sk_test_fake'));
+    });
+
+    it('says when the bank can’t find the number', function () {
+        $this->paystackAnswer = fn () => Http::response(['status' => false, 'message' => 'Could not resolve account name. Check parameters or try again.'], 422);
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), ['bank' => 'guaranty-trust-bank', 'account_number' => '0123456789'])
+            ->assertOk()
+            ->assertExactJson(['data' => [
+                'status' => 'not_found',
+                'account_name' => null,
+                'message' => 'GTBank couldn’t find this account number. Check it, or add the account anyway.',
+            ]]);
+    });
+
+    it('rejects a missing bank or a short number without asking Paystack', function (array $input, string $field) {
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), ['bank' => 'guaranty-trust-bank', 'account_number' => '0123456789', ...$input])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors([$field]);
+
+        Http::assertNothingSent();
+    })->with([
+        'missing bank' => [['bank' => null], 'bank'],
+        'unknown bank' => [['bank' => 'unknown_bank'], 'bank'],
+        'nine digits' => [['account_number' => '012345678'], 'account_number'],
+    ]);
+
+    it('returns 403 for staff and 404 for outsiders, without asking Paystack', function () {
+        $staff = User::factory()->create();
+        $business = Business::factory()->withMember($staff, BusinessRole::Staff)->create();
+        $input = ['bank' => 'guaranty-trust-bank', 'account_number' => '0123456789'];
+
+        $this->actingAs($staff)
+            ->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), $input)
+            ->assertForbidden();
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), $input)
+            ->assertNotFound();
+
+        Http::assertNothingSent();
+    });
+
+    it('returns 401 for a guest', function () {
+        $this->postJson(route('api.v1.businesses.bank-accounts.lookup', Business::factory()->create()), [])
+            ->assertUnauthorized();
+    });
+
+    it('limits how many numbers one person can look up in a minute', function () {
+        config(['banks.name_checks.per_minute' => 3]);
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+
+        foreach (['0000000001', '0000000002', '0000000003'] as $accountNumber) {
+            $this->actingAs($owner)
+                ->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), ['bank' => 'guaranty-trust-bank', 'account_number' => $accountNumber])
+                ->assertOk();
+        }
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), ['bank' => 'guaranty-trust-bank', 'account_number' => '0000000004'])
+            ->assertTooManyRequests();
+
+        Http::assertSentCount(3);
     });
 });
 
@@ -84,6 +189,8 @@ describe('store', function () {
             ->business_id->toBe($business->id)
             ->bank_id->toBe($this->gtbank->id)
             ->account_name->toBe('Bakare Logistics Ltd')
+            ->verified_account_name->toBe('BAKARE LOGISTICS LIMITED')
+            ->name_verified_at->not->toBeNull()
             ->currency->toBe('NGN');
     })->with([
         'owner' => BusinessRole::Owner,
@@ -148,6 +255,57 @@ describe('store', function () {
         expect(BankAccount::count())->toBe(0);
     })->with(['titan-paystack', 'defunct-bank']);
 
+    it('takes the verified name only from Paystack, never from the request', function () {
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
+                'bank' => 'guaranty-trust-bank',
+                'account_number' => '0123456789',
+                'account_name' => 'Bakare Logistics Ltd',
+                'verified_account_name' => 'SOMEONE ELSE',
+                'name_verified_at' => '2020-01-01',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.verified_account_name', 'BAKARE LOGISTICS LIMITED');
+    });
+
+    it('asks Paystack once when the account is added straight after a lookup', function () {
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+        $input = ['bank' => 'guaranty-trust-bank', 'account_number' => '0123456789'];
+
+        $this->actingAs($owner)->postJson(route('api.v1.businesses.bank-accounts.lookup', $business), $input)->assertOk();
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [...$input, 'account_name' => 'Bakare Logistics Ltd'])
+            ->assertCreated();
+
+        Http::assertSentCount(1);
+    });
+
+    it('still adds the account, unverified, when the name can’t be confirmed', function (int $status) {
+        $this->paystackAnswer = fn () => Http::response(['status' => false, 'message' => 'Nope'], $status);
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
+                'bank' => 'guaranty-trust-bank',
+                'account_number' => '0123456789',
+                'account_name' => 'Bakare Logistics Ltd',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.verified_account_name', null)
+            ->assertJsonPath('data.name_verified_at', null);
+
+        expect(BankAccount::sole()->isNameVerified())->toBeFalse();
+    })->with([
+        'number not found' => 422,
+        'Paystack test-mode limit' => 429,
+        'Paystack down' => 503,
+    ]);
+
     it('gives the account its bank’s currency, so a Zenith USD account holds dollars', function () {
         Bank::factory()->slug('zenith-bank-usd', 'Zenith Bank USD')->usd()->create(['code' => '057']);
         $owner = User::factory()->create();
@@ -164,7 +322,11 @@ describe('store', function () {
             ->assertJsonPath('data.bank.name', 'Zenith Bank (USD)')
             ->assertJsonPath('data.bank.logo_url', asset('images/banks/zenith-bank.png'));
 
-        expect(BankAccount::sole()->currency)->toBe('USD');
+        expect(BankAccount::sole())
+            ->currency->toBe('USD')
+            ->isNameVerified()->toBeFalse();
+
+        Http::assertNothingSent();
     });
 
     it('rejects an account the business already has', function () {
@@ -206,6 +368,25 @@ describe('store', function () {
         expect(BankAccount::withTrashed()->count())->toBe(1)
             ->and($removed->fresh()->trashed())->toBeFalse()
             ->and($removed->transactions()->pluck('id')->all())->toBe([$transaction->id]);
+    });
+
+    it('keeps a restored account’s earlier verification when the name can’t be checked this time', function () {
+        $this->paystackAnswer = fn () => Http::response(['status' => false, 'message' => 'Service unavailable'], 503);
+        $owner = User::factory()->create();
+        $business = Business::factory()->withMember($owner)->create();
+        $removed = BankAccount::factory()->for($business)->atBank($this->gtbank)->nameVerified('BAKARE LOGISTICS LIMITED')->trashed()->create([
+            'account_number' => '0123456789',
+        ]);
+
+        $this->actingAs($owner)
+            ->postJson(route('api.v1.businesses.bank-accounts.store', $business), [
+                'bank' => 'guaranty-trust-bank',
+                'account_number' => '0123456789',
+                'account_name' => 'Bakare Logistics Ltd',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.id', $removed->ulid)
+            ->assertJsonPath('data.verified_account_name', 'BAKARE LOGISTICS LIMITED');
     });
 
     it('adds a new account when only another business removed the same one', function () {

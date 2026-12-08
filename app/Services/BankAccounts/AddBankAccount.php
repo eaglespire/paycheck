@@ -12,12 +12,19 @@ use Illuminate\Support\Facades\DB;
  *
  * If the business removed this same account before, it is restored instead,
  * so its old statements and transactions are joined up with it again.
+ *
+ * Pass the name the bank confirmed, if any. A restored account keeps its
+ * earlier confirmation when this one couldn't be made.
  */
 class AddBankAccount
 {
-    public function handle(Business $business, Bank $bank, string $accountNumber, string $accountName): BankAccount
+    public function handle(Business $business, Bank $bank, string $accountNumber, string $accountName, ?string $verifiedAccountName = null): BankAccount
     {
-        return DB::transaction(function () use ($business, $bank, $accountNumber, $accountName): BankAccount {
+        return DB::transaction(function () use ($business, $bank, $accountNumber, $accountName, $verifiedAccountName): BankAccount {
+            $verification = $verifiedAccountName === null
+                ? []
+                : ['verified_account_name' => $verifiedAccountName, 'name_verified_at' => now()];
+
             $removed = $business->bankAccounts()
                 ->onlyTrashed()
                 ->whereBelongsTo($bank)
@@ -31,11 +38,12 @@ class AddBankAccount
                     'account_number' => $accountNumber,
                     'account_name' => $accountName,
                     'currency' => $bank->currency,
+                    ...$verification,
                 ]);
             }
 
             $removed->restore();
-            $removed->update(['account_name' => $accountName]);
+            $removed->update(['account_name' => $accountName, ...$verification]);
 
             return $removed;
         });

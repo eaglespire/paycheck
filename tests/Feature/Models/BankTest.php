@@ -54,3 +54,9 @@ it('keeps the same badge colour for a bank every time', function () {
 
     expect($bank->badgeColour())->toBe($bank->badgeColour())->toStartWith('bg-');
 });
+
+it('can check account names only for naira accounts at banks that take transfers', function () {
+    expect(Bank::factory()->make()->supportsNameCheck())->toBeTrue()
+        ->and(Bank::factory()->usd()->make()->supportsNameCheck())->toBeFalse()
+        ->and(Bank::factory()->withoutTransfers()->make()->supportsNameCheck())->toBeFalse();
+});

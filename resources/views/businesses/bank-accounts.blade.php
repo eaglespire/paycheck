@@ -78,6 +78,12 @@
                                 <div class="min-w-0">
                                     <p class="flex items-center gap-2 text-sm font-semibold text-gray-950">
                                         <span class="truncate">{{ $bankAccount->account_name }}</span>
+                                        @if ($bankAccount->isNameVerified())
+                                            <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-brand-50 px-1.5 py-0.5 text-[0.7rem] font-semibold text-brand-700 ring-1 ring-brand-600/20" title="{{ __(':bank confirmed this account belongs to :name.', ['bank' => $bank->displayName(), 'name' => $bankAccount->verified_account_name]) }}">
+                                                <x-icon name="check" class="size-3!" stroke-width="3" />
+                                                <span class="max-sm:sr-only">{{ __('Verified') }}</span>
+                                            </span>
+                                        @endif
                                         @if ($bankAccount->currency !== 'NGN')
                                             <span class="shrink-0 rounded-md bg-sky-50 px-1.5 py-0.5 text-[0.7rem] font-semibold text-sky-700 ring-1 ring-sky-600/20" title="{{ __('This account holds :currency.', ['currency' => $bankAccount->currency]) }}">{{ $bankAccount->currency }}</span>
                                         @endif
@@ -198,7 +204,6 @@
                         fields: { bank: '', account_number: '', account_name: @js($business->name) },
                         flash: @js(__(':account_name was added.')),
                     })"
-                    x-init="$watch('adding', (open) => open && $nextTick(() => $refs.bankTrigger.focus())); adding && $nextTick(() => $refs.bankTrigger.focus())"
                     @submit.prevent="submit"
                     novalidate
                 >
@@ -263,6 +268,7 @@
                                     this.$refs.bankList?.querySelector('[data-highlighted]')?.scrollIntoView({ block: 'nearest' });
                                 },
                             }"
+                            x-init="$watch('adding', (open) => open && $nextTick(() => $refs.bankTrigger.focus())); adding && $nextTick(() => $refs.bankTrigger.focus())"
                             x-effect="query; highlighted = 0"
                             @click.outside="open && (open = false, query = '')"
                             class="relative flex flex-col gap-2"
@@ -370,9 +376,42 @@
                             </div>
                         </div>
 
-                        <x-form.input name="account_number" model="form.account_number" :label="__('Account number')" placeholder="0123456789" inputmode="numeric" autocomplete="off" maxlength="13" class="tabular-nums tracking-wide" />
+                        <div x-data="bankAccountNameCheck({ url: @js(route('api.v1.businesses.bank-accounts.lookup', $business)) })" class="flex flex-col gap-5">
+                            <div class="flex flex-col">
+                                <x-form.input name="account_number" model="form.account_number" :label="__('Account number')" placeholder="0123456789" inputmode="numeric" autocomplete="off" maxlength="13" class="tabular-nums tracking-wide" />
 
-                        <x-form.input name="account_name" model="form.account_name" :label="__('Account name')" :hint="__('As it appears on your bank statement.')" autocomplete="off" />
+                                {{-- What the bank says about the number --}}
+                                <div aria-live="polite" :class="(checking || check) && 'mt-2.5'">
+                                    <p x-cloak x-show="checking" class="flex items-center gap-2 text-sm text-gray-500">
+                                        <svg class="size-4 animate-spin text-gray-400" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3" />
+                                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                                        </svg>
+                                        {{ __('Checking the name with the bank…') }}
+                                    </p>
+
+                                    <div x-cloak x-show="check?.status === 'verified'" class="flex items-start gap-3 rounded-lg bg-brand-50 px-3.5 py-3 ring-1 ring-brand-600/20">
+                                        <x-icon name="check-circle" class="mt-px size-5 shrink-0 text-brand-700" />
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-semibold break-words text-gray-950" x-text="check?.account_name"></p>
+                                            <p class="text-sm text-brand-800" x-text="check?.message"></p>
+                                        </div>
+                                    </div>
+
+                                    <div x-cloak x-show="check?.status === 'not_found'" class="flex items-start gap-3 rounded-lg bg-amber-50 px-3.5 py-3 ring-1 ring-amber-600/20">
+                                        <x-icon name="exclamation-circle" class="mt-px size-5 shrink-0 text-amber-600" />
+                                        <p class="text-sm text-amber-900" x-text="check?.message"></p>
+                                    </div>
+
+                                    <p x-cloak x-show="check?.status === 'skipped' || check?.status === 'unavailable'" class="flex items-start gap-2 text-sm text-gray-500">
+                                        <x-icon name="information-circle" class="mt-px size-4 shrink-0 text-gray-400" />
+                                        <span x-text="check?.message"></span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <x-form.input name="account_name" model="form.account_name" :label="__('Account name')" :hint="__('As it appears on your bank statement. You can change it.')" autocomplete="off" x-on:input="nameEdited = true" />
+                        </div>
 
                         <p x-cloak x-show="message" x-text="message" role="alert" class="text-sm text-red-600"></p>
                     </div>
