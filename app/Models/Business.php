@@ -199,6 +199,17 @@ class Business extends Model
     }
 
     /**
+     * Get the requests this accounting firm has sent to link businesses that
+     * are already on Paycheck.
+     *
+     * @return HasMany<PracticeLinkRequest, $this>
+     */
+    public function linkRequests(): HasMany
+    {
+        return $this->hasMany(PracticeLinkRequest::class, 'practice_id');
+    }
+
+    /**
      * Get the business's own transaction categories.
      *
      * @return HasMany<Category, $this>

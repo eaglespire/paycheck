@@ -17,4 +17,18 @@ return [
         'per_hour' => 30,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Accounting firm link requests
+    |--------------------------------------------------------------------------
+    |
+    | How long a request from an accounting firm to link an existing business
+    | stays valid. Sending shares the invitations rate limit above.
+    |
+    */
+
+    'link_requests' => [
+        'expire_after_days' => 7,
+    ],
+
 ];

@@ -18,18 +18,22 @@ class LinkPractice
 {
     public function __construct(private RecordActivity $recordActivity) {}
 
-    public function handle(Business $client, Business $practice, User $actor): Business
+    /**
+     * @param  AuditEvent  $practiceEvent  What the firm's activity log says: "added as a client" when the
+     *                                     firm did it, or "accepted the request" when the owner did.
+     */
+    public function handle(Business $client, Business $practice, User $actor, AuditEvent $practiceEvent = AuditEvent::ClientAdded): Business
     {
         if (! $practice->isPractice() || $client->isPractice()) {
             throw new InvalidArgumentException('Only a business can be linked to an accounting practice.');
         }
 
-        return DB::transaction(function () use ($client, $practice, $actor): Business {
+        return DB::transaction(function () use ($client, $practice, $actor, $practiceEvent): Business {
             $client->forceFill(['practice_id' => $practice->getKey(), 'practice_linked_at' => now()])->save();
             $client->setRelation('practice', $practice);
 
             $this->recordActivity->handle(AuditEvent::PracticeLinked, $client, $practice, ['label' => $practice->name], $actor);
-            $this->recordActivity->handle(AuditEvent::ClientAdded, $practice, $client, ['label' => $client->name], $actor);
+            $this->recordActivity->handle($practiceEvent, $practice, $client, ['label' => $client->name], $actor);
 
             return $client;
         });

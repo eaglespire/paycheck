@@ -25,7 +25,7 @@
                 rc_number: '',
                 tin: '',
             },
-            redirect: @js(url('/b/__ID__')),
+            redirect: @js($returnToLinkRequest ?? url('/b/__ID__')),
         }), get isFirm() { return this.form.type === @js(BusinessType::Practice->value) }, typeLabels: @js(collect($businessTypes)->mapWithKeys(fn ($type) => [$type->value => $type->label()])), shortMonths: @js($shortMonths) }"
         @submit.prevent="submit"
         class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_21rem]"

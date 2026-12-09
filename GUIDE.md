@@ -149,12 +149,19 @@ Someone who isn't a member gets "not found", not "forbidden", so outsiders can't
 
 - The page lists the firm's clients with their owner, the date they became a client, and who pays: **Your plan** (the firm), **Own plan** (the client) or **Read-only** (nobody). Everyone in the firm can see it and open any client.
 - **The firm pays:** a client has full access if either its own plan or the firm's plan is active. A covered client sees no billing banner, and its Billing page says the firm pays.
-- **Add client** (firm owner only) creates a new business for someone not on Paycheck yet. For now the firm's owner becomes its owner; handing ownership to the real owner comes later. The client gets no trial of its own, because the firm covers it.
+- **Add client** (firm owner only) has two choices:
+  - **New to Paycheck** creates a new business for someone not on Paycheck yet. For now the firm's owner becomes its owner; handing ownership to the real owner comes later. The client gets no trial of its own, because the firm covers it.
+  - **Already on Paycheck** sends a request to the business owner's email address. The firm always sees "Request sent", whether or not that address has an account, so nobody can use it to find out who's on Paycheck. Sending to the same address again replaces the old link.
+- **The owner's side of a request:** the email links to `/link-requests/{token}`. The owner logs in with the address it was sent to (or signs up with it, which verifies the address), picks which of their businesses to link, and accepts or declines. No password is needed. Someone without a business is asked to add one first and is brought back to the request. If the business already has a firm, the page warns that accepting replaces it, and the change is logged in both firms. Only an Owner can accept, and only for a Business (not a firm).
+- **Requests tab** on the Clients page: requests that are Waiting (with time left), Declined or Expired. The firm owner can Resend (a new 7-day link) or Cancel/Remove. Staff can see the list but not change it. The firm gets no email when a request is declined; it shows on this tab. Accepted requests leave the list, because the business is now under Clients.
+- Requests expire after 7 days and share the invitations sending limit (30 an hour). Sending, resending, cancelling, accepting and declining are all logged.
 - **Remove** (firm owner, on the Clients page) or **Remove firm** (client owner, on the client's Team page) ends the link. Both need a password, are limited to 6 tries a minute, and are logged in both businesses' activity logs. Nothing is deleted.
 - The business switcher lists clients under "Clients of {firm name}".
-- Not built yet: linking a business that's **already** on Paycheck (step 2: the firm sends a request and the owner accepts or declines), and the 10-client limit on the Accountant plan.
+- Not built yet: the 10-client limit on the Accountant plan.
 
 To try it: create an Accounting firm from the account menu ("Add a business"), give it a plan (or use its trial), then open **Clients** in the sidebar and add one. Invite a second person to the firm as Staff, and they'll see the client too.
+
+To try a request: on the firm's Clients page choose **Add client → Already on Paycheck** and enter the email of another account that owns a Business. Open the email in your test inbox, log in as that person (a private window helps) and accept. The business then appears under the firm's Clients.
 
 ### Bank accounts (`/b/{business}/bank-accounts`)
 
@@ -202,7 +209,7 @@ Prices, limits and tax rules live in `config/`, not in the code.
 | `config/billing.php` | Trial length (14 days), reminder timing (3 days before), grace period (7 days), VAT switch (off, 7.5%) |
 | `config/tax.php` | Small-company thresholds: ₦100m turnover, ₦250m fixed assets |
 | `config/banks.php` | Our overrides for banks (short names, logos, popular banks), plus name-check limits |
-| `config/businesses.php` | Invitation expiry (7 days) and sending limit (30 an hour) |
+| `config/businesses.php` | Invitation expiry (7 days), sending limit (30 an hour), and accounting-firm request expiry (`link_requests.expire_after_days`, 7 days) |
 | `config/audit.php` | When IP and browser details are cleared (12 months) |
 | `config/app.php` | `display_timezone`: the timezone people see (Africa/Lagos) |
 
@@ -227,6 +234,7 @@ The pages use the same API that the mobile app and outside developers will use.
 | Reference | `GET banks`, `GET plans` |
 | Businesses | `GET/POST businesses`, `GET businesses/{business}` (includes `practice`, the accounting firm, when it has one) |
 | Clients | `GET/POST clients`, `DELETE clients/{client}` (password), `DELETE practice` (client side removes its firm, password) |
+| Firm requests | `GET/POST clients/requests`, `POST clients/requests/{request}/resend`, `DELETE clients/requests/{request}`; owner side (not under a business): `POST link-requests/accept` (`token`, `business`), `POST link-requests/decline` (`token`) |
 | Team | `members` (list, change role, remove), `invitations` (list, send, resend, cancel), `POST invitations/accept` |
 | Bank accounts | `bank-accounts` (list, add, rename, remove), `POST bank-accounts/lookup` |
 | Activity | `GET activity` |
@@ -269,7 +277,6 @@ Run one file with `php artisan test --compact tests/Feature/Services/Billing/Che
 
 - **Read-only isn't enforced yet.** The `subscribed` middleware exists, but no module routes use it, because statements, payments and invoices haven't been built. Add it to their "create" routes as they're built.
 - **CAC numbers and TINs aren't verified**, only format-checked. Confirming they're real and belong to the business needs a paid lookup service (e.g. Dojah, Prembly, VerifyMe); best added with NRS e-invoicing.
-- **Linking an existing business to an accounting firm** (an email request the owner accepts or declines) is the next step. Until then a firm can only add new clients.
 - **Client ownership handover:** clients a firm adds are owned by the firm's owner for now.
 - **Accountant plan limit:** the 10-client limit isn't enforced until that plan goes on sale.
 - **Pay-as-you-go** per statement is planned for StatementIQ (Week 2).

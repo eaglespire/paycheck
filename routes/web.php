@@ -9,6 +9,7 @@ use App\Http\Controllers\Web\BusinessOverviewController;
 use App\Http\Controllers\Web\ClientController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\InvitationController;
+use App\Http\Controllers\Web\LinkRequestController;
 use App\Http\Controllers\Web\TeamController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,7 @@ Auth::routes(['verify' => true]);
 
 // Open to guests: the page asks them to sign in or sign up, then brings them back.
 Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
+Route::get('link-requests/{token}', [LinkRequestController::class, 'show'])->name('link-requests.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

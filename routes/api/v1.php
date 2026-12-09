@@ -8,6 +8,8 @@ use App\Http\Controllers\Api\V1\BusinessController;
 use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\InvitationController;
+use App\Http\Controllers\Api\V1\LinkRequestController;
+use App\Http\Controllers\Api\V1\LinkRequestResponseController;
 use App\Http\Controllers\Api\V1\MemberController;
 use App\Http\Controllers\Api\V1\PlanController;
 use App\Http\Controllers\Api\V1\PracticeController;
@@ -31,6 +33,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('invitations/accept', AcceptInvitationController::class)
         ->middleware('throttle:invitations')
         ->name('invitations.accept');
+
+    // An owner answering an accounting firm's emailed request. Accepting verifies the address.
+    Route::post('link-requests/accept', [LinkRequestResponseController::class, 'accept'])
+        ->middleware('throttle:invitations')
+        ->name('link-requests.accept');
+    Route::post('link-requests/decline', [LinkRequestResponseController::class, 'decline'])
+        ->middleware('throttle:invitations')
+        ->name('link-requests.decline');
 
     Route::middleware('verified')->group(function () {
         Route::get('banks', BankController::class)->name('banks.index');
@@ -59,6 +69,15 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->name('invitations.destroy');
 
                 Route::get('activity', ActivityController::class)->name('activity.index');
+
+                Route::get('clients/requests', [LinkRequestController::class, 'index'])->name('link-requests.index');
+                Route::post('clients/requests', [LinkRequestController::class, 'store'])
+                    ->middleware('throttle:invitations')
+                    ->name('link-requests.store');
+                Route::post('clients/requests/{linkRequest}/resend', [LinkRequestController::class, 'resend'])
+                    ->middleware('throttle:invitations')
+                    ->name('link-requests.resend');
+                Route::delete('clients/requests/{linkRequest}', [LinkRequestController::class, 'destroy'])->name('link-requests.destroy');
 
                 Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
                 Route::post('clients', [ClientController::class, 'store'])->name('clients.store');

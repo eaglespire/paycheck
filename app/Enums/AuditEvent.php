@@ -29,6 +29,11 @@ enum AuditEvent: string
     case ClientRemoved = 'practice.client_removed';
     case PracticeLinked = 'practice.linked';
     case PracticeRemoved = 'practice.removed';
+    case LinkRequestSent = 'practice.link_request_sent';
+    case LinkRequestResent = 'practice.link_request_resent';
+    case LinkRequestCancelled = 'practice.link_request_cancelled';
+    case LinkRequestAccepted = 'practice.link_request_accepted';
+    case LinkRequestDeclined = 'practice.link_request_declined';
 
     case SubscriptionStarted = 'subscription.started';
     case SubscriptionRenewed = 'subscription.renewed';
@@ -76,6 +81,11 @@ enum AuditEvent: string
             self::ClientRemoved => __(':actor stopped managing :client', ['actor' => $actor, 'client' => $value('label')]),
             self::PracticeLinked => __(':actor made :practice the accountant for this business', ['actor' => $actor, 'practice' => $value('label')]),
             self::PracticeRemoved => __(':actor removed :practice as the accountant', ['actor' => $actor, 'practice' => $value('label')]),
+            self::LinkRequestSent => __(':actor asked :email to make this firm their accountant', ['actor' => $actor, 'email' => $value('email')]),
+            self::LinkRequestResent => __(':actor resent the request to :email', ['actor' => $actor, 'email' => $value('email')]),
+            self::LinkRequestCancelled => __(':actor cancelled the request to :email', ['actor' => $actor, 'email' => $value('email')]),
+            self::LinkRequestAccepted => __(':actor accepted the request, so :client is now a client', ['actor' => $actor, 'client' => $value('label')]),
+            self::LinkRequestDeclined => __(':actor declined the request sent to :email', ['actor' => $actor, 'email' => $value('email')]),
 
             self::SubscriptionStarted => __(':actor subscribed to the :plan plan for :amount a month', ['actor' => $actor, 'plan' => $value('plan'), 'amount' => $value('amount')]),
             self::SubscriptionRenewed => __('The :plan plan renewed for :amount', ['plan' => $value('plan'), 'amount' => $value('amount')]),
@@ -107,7 +117,9 @@ enum AuditEvent: string
             self::InvitationSent, self::InvitationResent, self::InvitationCancelled => 'envelope',
             self::MemberJoined, self::MemberRoleChanged, self::MemberRemoved, self::MemberLeft => 'users',
             self::BankAccountAdded, self::BankAccountRestored, self::BankAccountRenamed, self::BankAccountRemoved => 'building-library',
-            self::ClientAdded, self::ClientRemoved, self::PracticeLinked, self::PracticeRemoved => 'briefcase',
+            self::ClientAdded, self::ClientRemoved, self::PracticeLinked, self::PracticeRemoved,
+            self::LinkRequestAccepted, self::LinkRequestDeclined => 'briefcase',
+            self::LinkRequestSent, self::LinkRequestResent, self::LinkRequestCancelled => 'envelope',
             self::SubscriptionStarted, self::SubscriptionRenewed, self::SubscriptionPaymentFailed, self::SubscriptionPlanChangeScheduled,
             self::SubscriptionPlanChanged, self::SubscriptionCancelled, self::SubscriptionResumed, self::SubscriptionExpired => 'banknotes',
             default => 'lock-closed',

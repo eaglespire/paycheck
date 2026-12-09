@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\LinkRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Business;
 use Illuminate\Contracts\View\View;
@@ -23,6 +24,13 @@ class ClientController extends Controller
             'clients' => Business::forClientList($business),
             'canManageClients' => $request->user()->can('manageClients', $business),
             'openAddOnLoad' => $request->boolean('add'),
+            'openTab' => $request->query('tab') === 'requests' ? 'requests' : 'clients',
+            'linkRequests' => $business->linkRequests()
+                ->where('status', '!=', LinkRequestStatus::Accepted)
+                ->with('requester')
+                ->latest('updated_at')
+                ->latest('id')
+                ->get(),
         ]);
     }
 }

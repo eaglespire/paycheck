@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Business;
 use App\Models\BusinessInvitation;
+use App\Models\PracticeLinkRequest;
 use App\Models\User;
 use App\Services\Businesses\AcceptInvitation;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
@@ -95,8 +96,25 @@ class RegisterController extends Controller
         ]);
 
         $this->joinedBusiness = $this->acceptInvitationFromSession($user);
+        $this->verifyEmailFromLinkRequest($user);
 
         return $user;
+    }
+
+    /**
+     * Someone who opened an accounting firm's request before signing up with
+     * the address it was sent to has proved they own that address, so they
+     * can go straight on to create their business and accept. The session
+     * keeps the token, so creating the business brings them back to the request.
+     */
+    private function verifyEmailFromLinkRequest(User $user): void
+    {
+        $token = request()->session()->get('link_request_token');
+        $linkRequest = is_string($token) ? PracticeLinkRequest::findByToken($token) : null;
+
+        if ($linkRequest !== null && $linkRequest->isOpen() && $linkRequest->isFor($user) && ! $user->hasVerifiedEmail()) {
+            $user->markEmailAsVerified();
+        }
     }
 
     /**
