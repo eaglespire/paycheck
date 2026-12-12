@@ -2,18 +2,26 @@
 
 namespace Tests;
 
+use App\Services\Statements\StatementReader;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
+use Tests\Fakes\FakeStatementReader;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected FakeStatementReader $statementReader;
+
     /**
-     * Tests never talk to real services such as Paystack. Fake each call a test needs.
+     * Tests never talk to real services such as Paystack or the AI that reads
+     * statements. Fake each call a test needs.
      */
     protected function setUp(): void
     {
         parent::setUp();
 
         Http::preventStrayRequests();
+
+        $this->statementReader = new FakeStatementReader;
+        $this->app->instance(StatementReader::class, $this->statementReader);
     }
 }

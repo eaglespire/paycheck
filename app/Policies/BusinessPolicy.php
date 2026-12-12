@@ -82,6 +82,27 @@ class BusinessPolicy
     }
 
     /**
+     * The owner and the accountant can see and upload bank statements. Staff
+     * can't: a full statement shows more than their work needs.
+     */
+    public function manageStatements(User $user, Business $business): Response
+    {
+        return match ($user->roleIn($business)) {
+            BusinessRole::Owner, BusinessRole::Accountant => Response::allow(),
+            null => Response::denyAsNotFound(),
+            default => Response::deny(__('Only the owner or the accountant can see bank statements.')),
+        };
+    }
+
+    /**
+     * Only the owner can delete a statement, because it removes its rows from the records.
+     */
+    public function deleteStatements(User $user, Business $business): Response
+    {
+        return $this->ownerOnly($user, $business);
+    }
+
+    /**
      * Determine whether the user can see and change the plan and payment card.
      * Only the owner pays, so only the owner sees billing.
      */

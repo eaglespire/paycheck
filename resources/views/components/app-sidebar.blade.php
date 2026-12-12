@@ -36,7 +36,11 @@
 
         <p class="mt-6 mb-1.5 px-2.5 text-[0.7rem] font-semibold tracking-wider text-gray-400 uppercase">{{ __('Modules') }}</p>
         <x-nav.link icon="shield-check" soon>{{ __('Payments') }}</x-nav.link>
-        <x-nav.link icon="document-text" soon>{{ __('Statements') }}</x-nav.link>
+        @if ($business && $user->can('manageStatements', $business))
+            <x-nav.link icon="document-text" :href="route('businesses.statements', $business)" :active="request()->routeIs('businesses.statements*')">{{ __('Statements') }}</x-nav.link>
+        @else
+            <x-nav.link icon="document-text" soon>{{ __('Statements') }}</x-nav.link>
+        @endif
         <x-nav.link icon="receipt" soon>{{ __('Invoices') }}</x-nav.link>
     </nav>
 

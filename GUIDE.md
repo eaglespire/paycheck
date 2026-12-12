@@ -5,7 +5,7 @@ How to run, try and look after the app. It is updated whenever a feature is adde
 **Contents**
 
 1. [Running it locally](#1-running-it-locally)
-2. [Paystack](#2-paystack)
+2. [Paystack](#2-paystack) (and the AI that reads statements)
 3. [Commands and the schedule](#3-commands-and-the-schedule)
 4. [What's built so far](#4-whats-built-so-far)
 5. [Settings you can change](#5-settings-you-can-change)
@@ -93,6 +93,15 @@ Without the webhook, checkout still works, because the page Paystack sends you b
 
 If a webhook fails to process, its error is saved on the `paystack_events` row (`last_error`) and the job retries.
 
+### The AI that reads statements (Anthropic)
+
+StatementIQ sends each uploaded PDF to Claude, Anthropic's AI, to read the rows.
+
+- The key goes in `.env` as `ANTHROPIC_API_KEY`, with the same rules as the Paystack keys: never commit it, paste it into chat, or print it. Create one at console.anthropic.com.
+- **Every real reading costs money**, roughly $0.20–0.30 for a 5-page statement on Claude Opus 5.5 and under $0.01 on Claude Haiku 5.5. Tests never call it: they use a fake reader (`tests/Fakes/FakeStatementReader.php`).
+- **Choosing the model:** set `STATEMENTS_AI_MODEL` in `.env`. Each upload records the model it was read with and the tokens it used (`uploads.ai_model`, `ai_input_tokens`, `ai_output_tokens`). The plan is to read the same real statements with Opus 5.5 and then Haiku 5.5, and keep the cheapest one whose readings pass the balance check.
+- Real sample statements used for testing stay **outside the repo**. Never commit a real statement.
+
 ---
 
 ## 3. Commands and the schedule
@@ -169,6 +178,22 @@ To try a request: on the firm's Clients page choose **Add client → Already on 
 - The app asks the bank whose name is on the account and shows it before you save. A match shows a **Verified** chip. The check is done again on the server, so it can't be faked. A lookup is remembered for 10 minutes so Paystack isn't asked twice, and each person can do 10 a minute.
 - The bank and account number can't be changed after adding; only the name can.
 - Removing an account keeps its transactions, which still count toward turnover. Adding the same account again restores it.
+- **Ready to upload** shows on every naira account; dollar accounts say **Naira only for now**.
+
+### Statements (`/b/{business}/statements`, owner and accountant)
+
+StatementIQ, step 1 of 3: upload a bank statement PDF and get its rows as records, checked against the statement's own balances. Staff can't see statements; only the owner can delete one.
+
+- **Uploading:** choose the account and a PDF (up to 10 MB). Files are stored privately (`storage/app/private/statements/…`), never in a public folder. Uploading the same file again opens the first copy instead of reading it twice.
+- **Locked PDFs** are turned away with instructions to save a copy without the password. Dollar accounts can't take statements yet.
+- **Reading** happens in the background (the `ReadBankStatement` job) and takes about a minute; the page updates itself when it's done. Any bank's layout works, typed or scanned, because the AI reads the PDF.
+- **The balance check:** every row's balance must follow from the row before, and opening balance + money in − money out must equal the closing balance. A statement that passes, and whose account number matches the chosen account (masked numbers like `012****789` are compared on the digits shown), is marked **Balances add up**. Otherwise it's **Needs a look**, with the reason and the rows that don't follow highlighted. Every row is saved either way.
+- **Overlapping statements:** a row already saved from another statement of the same account is skipped, but only when its date, amount, direction, reference **and running balance** all match. Without a running balance, two identical payments could be real, so both are kept.
+- **Couldn't read** (not a statement, not naira, too long, unclear) shows the reason. If the AI service is down, the job tries 3 times over about 6 minutes, then asks for the statement to be uploaded again.
+- **Monthly allowance:** Starter 5, Business 20 (from `config/plans.php`). A trial gets the Starter allowance. Failed readings don't count; deleted statements do. A client covered only by its accounting firm's plan has no limit of its own for now. Uploading needs an active plan.
+- Not built yet: correcting rows and categories (step 2), Excel export and the turnover tracker (step 3), password-protected PDFs, CSV statements, bulk upload for firms.
+
+To try it: put an `ANTHROPIC_API_KEY` in `.env`, keep the queue running (`composer run dev`), add a naira bank account, then open **Statements** in the sidebar and upload a PDF statement.
 
 ### Activity log (`/b/{business}/activity`)
 
@@ -209,6 +234,7 @@ Prices, limits and tax rules live in `config/`, not in the code.
 | `config/billing.php` | Trial length (14 days), reminder timing (3 days before), grace period (7 days), VAT switch (off, 7.5%) |
 | `config/tax.php` | Small-company thresholds: ₦100m turnover, ₦250m fixed assets |
 | `config/banks.php` | Our overrides for banks (short names, logos, popular banks), plus name-check limits |
+| `config/statements.php` | Largest upload (10 MB), and the AI model, effort and output limit used to read statements |
 | `config/businesses.php` | Invitation expiry (7 days), sending limit (30 an hour), and accounting-firm request expiry (`link_requests.expire_after_days`, 7 days) |
 | `config/audit.php` | When IP and browser details are cleared (12 months) |
 | `config/app.php` | `display_timezone`: the timezone people see (Africa/Lagos) |
@@ -237,6 +263,7 @@ The pages use the same API that the mobile app and outside developers will use.
 | Firm requests | `GET/POST clients/requests`, `POST clients/requests/{request}/resend`, `DELETE clients/requests/{request}`; owner side (not under a business): `POST link-requests/accept` (`token`, `business`), `POST link-requests/decline` (`token`) |
 | Team | `members` (list, change role, remove), `invitations` (list, send, resend, cancel), `POST invitations/accept` |
 | Bank accounts | `bank-accounts` (list, add, rename, remove), `POST bank-accounts/lookup` |
+| Statements | `GET/POST statements` (upload as multipart: `bank_account`, `file`), `GET statements/{statement}`, `GET statements/{statement}/transactions`, `DELETE statements/{statement}` (owner). A new upload starts as `pending`; check it until it's `completed`, `needs_review` or `failed`. |
 | Activity | `GET activity` |
 | Billing | `GET subscription`, `GET subscription/payments`, `POST subscription/checkout`, `/plan`, `/cancel`, `/resume`, `/card-link` |
 | Webhooks | `POST /api/webhooks/paystack` (Paystack only, signature checked) |
@@ -265,7 +292,9 @@ Run one file with `php artisan test --compact tests/Feature/Services/Billing/Che
 - [ ] Run `php artisan billing:sync-plans` on the server to create the live plans.
 - [ ] Add the live webhook URL in Paystack's dashboard: `https://<domain>/api/webhooks/paystack`.
 - [ ] Tell the app which proxy sits in front of it: add the load balancer's addresses to `trustProxies` in `bootstrap/app.php` (Laravel Cloud: `'*'`). Otherwise email verification and other signed links fail with "Invalid signature", and visitor IPs show as the proxy's.
-- [ ] Run a queue worker that stays up (e.g. Supervisor or Laravel Cloud workers).
+- [ ] Run a queue worker that stays up (e.g. Supervisor or Laravel Cloud workers). Give it a timeout of at least 600 seconds (reading a long statement can take minutes) and keep `DB_QUEUE_RETRY_AFTER` above that (the default is 660).
+- [ ] Put the `ANTHROPIC_API_KEY` into the server's environment variables, and set `STATEMENTS_AI_MODEL` to the model chosen from real statements.
+- [ ] Say in the privacy policy that uploaded statements are sent to Anthropic to be read (Nigeria Data Protection Act). Check Anthropic's data-retention terms for the account.
 - [ ] Add the scheduler cron entry (section 3).
 - [ ] Set up real email sending and the "from" address.
 - [ ] Do one real test-mode payment, renewal and cancellation end to end. The webhook payload shapes come from Paystack's spec and haven't been seen live yet.
@@ -275,10 +304,12 @@ Run one file with `php artisan test --compact tests/Feature/Services/Billing/Che
 
 ## 9. Known gaps and open questions
 
-- **Read-only isn't enforced yet.** The `subscribed` middleware exists, but no module routes use it, because statements, payments and invoices haven't been built. Add it to their "create" routes as they're built.
+- **Read-only** is enforced on statement uploads (the `subscribed` middleware). Add it to the "create" routes of payments and invoices as they're built.
 - **CAC numbers and TINs aren't verified**, only format-checked. Confirming they're real and belong to the business needs a paid lookup service (e.g. Dojah, Prembly, VerifyMe); best added with NRS e-invoicing.
 - **Client ownership handover:** clients a firm adds are owned by the firm's owner for now.
 - **Accountant plan limit:** the 10-client limit isn't enforced until that plan goes on sale.
-- **Pay-as-you-go** per statement is planned for StatementIQ (Week 2).
+- **Statement reading accuracy** hasn't been measured on real statements yet, so the model isn't chosen (see section 2). Try 2–3 banks' statements before launch.
+- **Statement allowance for accounting firms:** a client covered by its firm has no monthly limit of its own; a firm-wide allowance comes with the Accountant plan.
+- **Pay-as-you-go** per statement isn't built; uploading needs a trial or a plan for now.
 - **USD accounts:** how USD amounts are stored and converted for turnover is still to decide (Week 2).
 - **Uncategorised credits:** whether to show them as "possible income" in the turnover tracker is still to decide (Week 2).

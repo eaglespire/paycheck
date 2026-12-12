@@ -63,5 +63,5 @@
         </div>
     </div>
 
-    <x-module-grid />
+    <x-module-grid :business="$business" />
 </x-layouts.app>

@@ -60,7 +60,7 @@ describe('index', function () {
                     'currency' => 'NGN',
                     'logo_url' => asset('images/banks/guaranty-trust-bank.png'),
                     'is_popular' => true,
-                    'statement_import' => false,
+                    'statement_import' => true,
                 ],
                 'account_name' => 'Bakare Logistics Ltd',
                 'verified_account_name' => 'BAKARE LOGISTICS LIMITED',

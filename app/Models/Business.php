@@ -4,6 +4,9 @@ namespace App\Models;
 
 use App\Enums\BusinessRole;
 use App\Enums\BusinessType;
+use App\Enums\SubscriptionPlan;
+use App\Enums\UploadStatus;
+use App\Enums\UploadType;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\BusinessFactory;
@@ -270,6 +273,44 @@ class Business extends Model
     public function hasActiveSubscription(): bool
     {
         return ($this->subscription?->hasAccess() ?? false) || $this->isCoveredByPractice();
+    }
+
+    /**
+     * Get how many bank statements the business can upload each calendar
+     * month, or null when there's no limit.
+     *
+     * A trial gets the Starter plan's allowance. A client whose only access
+     * comes from its accounting firm has no limit of its own for now.
+     */
+    public function statementUploadsPerMonth(): ?int
+    {
+        $subscription = $this->subscription;
+
+        if ($subscription === null || ! $subscription->hasAccess()) {
+            return null;
+        }
+
+        return ($subscription->plan ?? SubscriptionPlan::Starter)->limit('statement_conversions_per_month');
+    }
+
+    /**
+     * Count the bank statements uploaded this calendar month (Lagos time).
+     *
+     * Statements that couldn't be read don't count. Deleted ones do, so
+     * deleting and uploading again doesn't get around the limit.
+     */
+    public function statementUploadsThisMonth(): int
+    {
+        $monthStart = CarbonImmutable::now(config()->string('app.display_timezone'))
+            ->startOfMonth()
+            ->setTimezone(config()->string('app.timezone'));
+
+        return $this->uploads()
+            ->withTrashed()
+            ->where('type', UploadType::BankStatement)
+            ->where('status', '!=', UploadStatus::Failed)
+            ->where('created_at', '>=', $monthStart)
+            ->count();
     }
 
     /**

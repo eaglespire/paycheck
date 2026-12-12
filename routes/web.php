@@ -10,6 +10,7 @@ use App\Http\Controllers\Web\ClientController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\LinkRequestController;
+use App\Http\Controllers\Web\StatementController;
 use App\Http\Controllers\Web\TeamController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -37,5 +38,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('b/{business}/activity', ActivityController::class)->name('businesses.activity');
         Route::get('b/{business}/billing', BillingController::class)->name('businesses.billing');
         Route::get('b/{business}/clients', ClientController::class)->name('businesses.clients');
+
+        Route::middleware('can:manageStatements,business')->scopeBindings()->group(function () {
+            Route::get('b/{business}/statements', [StatementController::class, 'index'])->name('businesses.statements');
+            Route::get('b/{business}/statements/{upload}', [StatementController::class, 'show'])->name('businesses.statements.show');
+        });
     });
 });

@@ -117,9 +117,9 @@
                                         {{ __('Ready to upload') }}
                                     </span>
                                 @else
-                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200">
+                                    <span class="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-2.5 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200" title="{{ __('Only naira statements can be read for now.') }}">
                                         <x-icon name="clock" class="size-3.5 text-gray-400" />
-                                        {{ __('Coming soon') }}
+                                        {{ __('Naira only for now') }}
                                     </span>
                                 @endif
                             </div>

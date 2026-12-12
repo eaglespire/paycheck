@@ -1,3 +1,5 @@
+@props(['business' => null])
+
 <section {{ $attributes->merge(['class' => 'flex flex-col gap-4']) }}>
     <div class="flex items-end justify-between gap-4">
         <div>
@@ -30,7 +32,13 @@
             </x-slot:preview>
         </x-module-card>
 
-        <x-module-card icon="document-text" :title="__('Statements')" :status="__('Coming soon')" :description="__('Upload a bank statement PDF and get categorised transactions and your turnover.')">
+        <x-module-card
+            icon="document-text"
+            :title="__('Statements')"
+            :status="__('Coming soon')"
+            :href="$business && auth()->user()?->can('manageStatements', $business) ? route('businesses.statements', $business) : null"
+            :description="__('Upload a bank statement PDF and get categorised transactions and your turnover.')"
+        >
             <x-slot:preview>
                 <div class="rounded-lg bg-white p-3 shadow-xs ring-1 ring-gray-200/80">
                     <div class="flex items-baseline justify-between">

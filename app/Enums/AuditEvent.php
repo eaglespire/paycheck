@@ -25,6 +25,11 @@ enum AuditEvent: string
     case BankAccountRenamed = 'bank_account.renamed';
     case BankAccountRemoved = 'bank_account.removed';
 
+    case StatementUploaded = 'statement.uploaded';
+    case StatementRead = 'statement.read';
+    case StatementReadFailed = 'statement.read_failed';
+    case StatementDeleted = 'statement.deleted';
+
     case ClientAdded = 'practice.client_added';
     case ClientRemoved = 'practice.client_removed';
     case PracticeLinked = 'practice.linked';
@@ -77,6 +82,11 @@ enum AuditEvent: string
             self::BankAccountRenamed => __(':actor renamed :account from “:from” to “:to”', ['actor' => $actor, 'account' => $value('label'), 'from' => $value('from'), 'to' => $value('to')]),
             self::BankAccountRemoved => __(':actor removed :account', ['actor' => $actor, 'account' => $value('label')]),
 
+            self::StatementUploaded => __(':actor uploaded a statement for :account', ['actor' => $actor, 'account' => $value('account')]),
+            self::StatementRead => trans_choice(':count row was saved from a statement for :account|:count rows were saved from a statement for :account', (int) $value('rows'), ['account' => $value('account')]),
+            self::StatementReadFailed => __('A statement for :account couldn’t be read', ['account' => $value('account')]),
+            self::StatementDeleted => __(':actor deleted a statement for :account', ['actor' => $actor, 'account' => $value('account')]),
+
             self::ClientAdded => __(':actor added :client as a client', ['actor' => $actor, 'client' => $value('label')]),
             self::ClientRemoved => __(':actor stopped managing :client', ['actor' => $actor, 'client' => $value('label')]),
             self::PracticeLinked => __(':actor made :practice the accountant for this business', ['actor' => $actor, 'practice' => $value('label')]),
@@ -117,6 +127,7 @@ enum AuditEvent: string
             self::InvitationSent, self::InvitationResent, self::InvitationCancelled => 'envelope',
             self::MemberJoined, self::MemberRoleChanged, self::MemberRemoved, self::MemberLeft => 'users',
             self::BankAccountAdded, self::BankAccountRestored, self::BankAccountRenamed, self::BankAccountRemoved => 'building-library',
+            self::StatementUploaded, self::StatementRead, self::StatementReadFailed, self::StatementDeleted => 'document-text',
             self::ClientAdded, self::ClientRemoved, self::PracticeLinked, self::PracticeRemoved,
             self::LinkRequestAccepted, self::LinkRequestDeclined => 'briefcase',
             self::LinkRequestSent, self::LinkRequestResent, self::LinkRequestCancelled => 'envelope',

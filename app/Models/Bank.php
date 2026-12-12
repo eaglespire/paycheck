@@ -160,11 +160,14 @@ class Bank extends Model
     }
 
     /**
-     * Determine whether StatementIQ can read this bank's PDF statements yet.
+     * Determine whether StatementIQ can read this bank's PDF statements.
+     *
+     * Statements are read by AI, so any bank's layout works. Only naira
+     * accounts for now: how USD amounts count toward turnover is undecided.
      */
     public function supportsStatementImport(): bool
     {
-        return in_array($this->slug, config()->array('banks.statement_import'), true);
+        return $this->currency === 'NGN';
     }
 
     /**

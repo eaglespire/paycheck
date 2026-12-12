@@ -42,12 +42,6 @@ return [
     ],
 
     /*
-    | Banks whose PDF statements StatementIQ can read. Add a slug only once its
-    | statement format is supported.
-    */
-    'statement_import' => [],
-
-    /*
     | Friendlier names than Paystack's. Logos are picked up automatically from
     | public/images/banks/{slug}.png (128px PNG, downloaded from each bank's own
     | website); use "logo" only to point a bank at another bank's file.

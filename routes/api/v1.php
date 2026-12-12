@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\LinkRequestResponseController;
 use App\Http\Controllers\Api\V1\MemberController;
 use App\Http\Controllers\Api\V1\PlanController;
 use App\Http\Controllers\Api\V1\PracticeController;
+use App\Http\Controllers\Api\V1\StatementController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use Illuminate\Support\Facades\Route;
 
@@ -100,6 +101,14 @@ Route::middleware('auth:sanctum')->group(function () {
                         Route::post('resume', 'resume')->middleware('throttle:billing')->name('resume');
                         Route::post('card-link', 'cardLink')->middleware('throttle:billing')->name('card-link');
                     });
+
+                Route::get('statements', [StatementController::class, 'index'])->name('statements.index');
+                Route::post('statements', [StatementController::class, 'store'])
+                    ->middleware(['subscribed', 'throttle:10,1'])
+                    ->name('statements.store');
+                Route::get('statements/{upload}', [StatementController::class, 'show'])->name('statements.show');
+                Route::get('statements/{upload}/transactions', [StatementController::class, 'transactions'])->name('statements.transactions');
+                Route::delete('statements/{upload}', [StatementController::class, 'destroy'])->name('statements.destroy');
 
                 Route::post('bank-accounts/lookup', [BankAccountController::class, 'lookup'])
                     ->middleware('throttle:bank-account-name-checks')

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Number;
 
 /**
  * Money that moved in or out of a bank account.
@@ -95,6 +96,14 @@ class Transaction extends Model
             'transacted_on' => 'date',
             'value_date' => 'date',
         ];
+    }
+
+    /**
+     * Format kobo as naira with kobo shown, like "₦12,500.00" or "-₦3,000.50".
+     */
+    public static function formatNaira(int $kobo): string
+    {
+        return (string) Number::currency($kobo / 100, 'NGN', 'en_NG', 2);
     }
 
     /**

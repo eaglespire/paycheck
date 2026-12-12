@@ -11,7 +11,9 @@ import { continueAfterSuccess, fillPlaceholders, flash } from '../flash';
  * - On success, `redirect` is visited with `__ID__` replaced by the new record's id,
  *   or the page reloads when there is no redirect.
  * - `flash` is shown after the next page load; ":field" placeholders are filled
- *   from the submitted values, e.g. 'Invitation sent to :email.'
+ *   from the submitted values, e.g. 'Invitation sent to :email.' The server can
+ *   replace it by returning `meta.flash`.
+ * - A field holding a File (from a file input) sends the form as an upload.
  */
 export default function apiForm({ url, method = 'POST', fields = {}, redirect = null, flash: message = null }) {
     return {
@@ -24,6 +26,17 @@ export default function apiForm({ url, method = 'POST', fields = {}, redirect = 
             return Boolean(this.errors[field]);
         },
 
+        body() {
+            if (!Object.values(this.form).some((value) => value instanceof File)) {
+                return this.form;
+            }
+
+            const body = new FormData();
+            Object.entries(this.form).forEach(([field, value]) => value !== null && body.append(field, value));
+
+            return body;
+        },
+
         async submit() {
             if (this.submitting) {
                 return;
@@ -34,10 +47,10 @@ export default function apiForm({ url, method = 'POST', fields = {}, redirect = 
             this.message = '';
 
             try {
-                const { ok, status, data } = await apiRequest(method, url, this.form);
+                const { ok, status, data } = await apiRequest(method, url, this.body());
 
                 if (ok) {
-                    flash(fillPlaceholders(message, this.form));
+                    flash(data?.meta?.flash ?? fillPlaceholders(message, this.form));
                     continueAfterSuccess(redirect?.replace('__ID__', data?.data?.id ?? ''));
 
                     // Stay disabled while the next page loads, so a second click can't resubmit.

@@ -40,6 +40,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $period_end
  * @property int|null $opening_balance_kobo
  * @property int|null $closing_balance_kobo
+ * @property array<string, mixed>|null $reading_summary
+ * @property string|null $ai_model
+ * @property int|null $ai_input_tokens
+ * @property int|null $ai_output_tokens
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -91,7 +95,35 @@ class Upload extends Model
             'period_end' => 'date',
             'opening_balance_kobo' => 'integer',
             'closing_balance_kobo' => 'integer',
+            'reading_summary' => 'array',
+            'ai_input_tokens' => 'integer',
+            'ai_output_tokens' => 'integer',
         ];
+    }
+
+    /**
+     * Determine whether the file is still waiting to be read or being read.
+     */
+    public function isBeingRead(): bool
+    {
+        return in_array($this->status, [UploadStatus::Pending, UploadStatus::Processing], true);
+    }
+
+    /**
+     * Determine whether the file was read, even if something needs checking.
+     */
+    public function wasRead(): bool
+    {
+        return in_array($this->status, [UploadStatus::Completed, UploadStatus::NeedsReview], true);
+    }
+
+    /**
+     * Get one value from what reading the statement found, such as
+     * "balance_check.result". Null before the statement is read.
+     */
+    public function summary(string $key): mixed
+    {
+        return data_get($this->reading_summary, $key);
     }
 
     /**

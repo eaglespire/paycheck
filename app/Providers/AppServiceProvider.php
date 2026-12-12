@@ -5,7 +5,10 @@ namespace App\Providers;
 use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\BusinessInvitation;
+use App\Models\Upload;
 use App\Models\User;
+use App\Services\Statements\AnthropicStatementReader;
+use App\Services\Statements\StatementReader;
 use App\View\Composers\BusinessSwitcherComposer;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -25,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(StatementReader::class, AnthropicStatementReader::class);
     }
 
     /**
@@ -67,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
             'business' => Business::class,
             'business_invitation' => BusinessInvitation::class,
             'bank_account' => BankAccount::class,
+            'upload' => Upload::class,
         ]);
     }
 

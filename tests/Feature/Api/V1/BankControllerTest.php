@@ -29,7 +29,7 @@ it('lists the selectable banks, popular first, with names, codes, currency and l
                     'currency' => 'NGN',
                     'logo_url' => asset('images/banks/paycom.png'),
                     'is_popular' => true,
-                    'statement_import' => false,
+                    'statement_import' => true,
                 ],
                 [
                     'id' => 'zenith-bank-usd',
