@@ -15,7 +15,7 @@
     $naira = fn (int $kobo, int $precision = 0) => Number::currency($kobo / 100, 'NGN', 'en_NG', $precision);
 @endphp
 
-<section {{ $attributes->merge(['class' => 'relative isolate overflow-hidden rounded-2xl bg-brand-950 p-6 text-white shadow-sm sm:p-7']) }}>
+<section {{ $attributes->merge(['class' => 'relative isolate overflow-hidden rounded-2xl bg-brand-950 p-6 text-white shadow-sm sm:p-7 dark:ring-1 dark:ring-white/10']) }}>
     {{-- Decoration --}}
     <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
         <div class="absolute -top-24 -right-24 size-72 rounded-full bg-brand-500/25 blur-3xl"></div>

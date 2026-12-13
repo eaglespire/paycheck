@@ -214,7 +214,7 @@ Every business starts with 17 categories in four kinds: income (only money in un
 
 ### Light and dark mode
 
-The account menu (bottom of the sidebar) has a **Theme** switch: Light, Dark or System. System follows the device and changes with it. The choice is saved in the browser (`localStorage`), not the account, so each device can differ. The theme is set before the page draws, so there's no flash of the wrong one. Dark mode covers the app frame (sidebar, header, menus, dialogs) and the statement page so far; other pages follow next.
+The account menu (bottom of the sidebar) has a **Theme** switch: Light, Dark or System. System follows the device and changes with it. The choice is saved in the browser (`localStorage`), not the account, so each device can differ. The theme is set before the page draws, so there's no flash of the wrong one. Every screen supports both, including the login and sign-up pages (which follow the device, or the last choice made in that browser). The landing page will follow when it's built. When adding a screen, give each colour class its `dark:` partner, using the same palette: page `bg-black`, cards `bg-gray-900`, rings `ring-white/10`, muted text `gray-400`, brand accents `brand-400`.
 
 ### Activity log (`/b/{business}/activity`)
 

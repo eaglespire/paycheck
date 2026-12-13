@@ -29,36 +29,36 @@
     </div>
 
     <div class="relative mx-auto w-full max-w-md">
-        <div class="rounded-2xl bg-white p-1.5 text-gray-950 shadow-2xl shadow-black/50 ring-1 ring-white/10">
+        <div class="rounded-2xl bg-white dark:bg-gray-900 p-1.5 text-gray-950 dark:text-white shadow-2xl shadow-black/50 ring-1 ring-white/10">
             <div class="flex items-center justify-between px-3.5 pt-2.5 pb-3">
                 <p class="text-sm font-semibold">{{ __('Incoming transfers') }}</p>
-                <span class="text-xs font-medium text-gray-400">{{ __('Today') }}</span>
+                <span class="text-xs font-medium text-gray-400 dark:text-gray-500">{{ __('Today') }}</span>
             </div>
 
-            <ul class="divide-y divide-gray-100 rounded-xl bg-gray-50 ring-1 ring-gray-100">
+            <ul class="divide-y divide-gray-100 dark:divide-white/5 rounded-xl bg-gray-50 dark:bg-white/5 ring-1 ring-gray-100 dark:ring-white/10">
                 @foreach ($transfers as $transfer)
                     <li class="flex items-center gap-3 px-3.5 py-3">
                         <span @class([
                             'grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold',
-                            'bg-brand-100 text-brand-800' => $transfer['confirmed'],
-                            'bg-red-50 text-red-600' => ! $transfer['confirmed'],
+                            'bg-brand-100 dark:bg-brand-500/20 text-brand-800 dark:text-brand-300' => $transfer['confirmed'],
+                            'bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400' => ! $transfer['confirmed'],
                         ])>{{ $transfer['initials'] }}</span>
 
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-medium">{{ $transfer['name'] }}</p>
-                            <p class="truncate text-xs text-gray-500">{{ $transfer['meta'] }}</p>
+                            <p class="truncate text-xs text-gray-500 dark:text-gray-400">{{ $transfer['meta'] }}</p>
                         </div>
 
                         <div class="flex flex-col items-end gap-1">
                             <p class="text-sm font-semibold tabular-nums">₦{{ $transfer['amount'] }}</p>
 
                             @if ($transfer['confirmed'])
-                                <span class="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[0.7rem] font-semibold text-brand-700 ring-1 ring-brand-600/15">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-brand-50 dark:bg-brand-500/10 px-2 py-0.5 text-[0.7rem] font-semibold text-brand-700 dark:text-brand-400 ring-1 ring-brand-600/15 dark:ring-brand-400/20">
                                     <x-icon name="check" class="size-3" stroke-width="2.5" />
                                     {{ __('Confirmed') }}
                                 </span>
                             @else
-                                <span class="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[0.7rem] font-semibold text-red-700 ring-1 ring-red-600/15">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-500/10 px-2 py-0.5 text-[0.7rem] font-semibold text-red-700 dark:text-red-300 ring-1 ring-red-600/15 dark:ring-red-400/20">
                                     <x-icon name="x-mark" class="size-3" stroke-width="2.5" />
                                     {{ __('Not received') }}
                                 </span>
@@ -69,13 +69,13 @@
             </ul>
         </div>
 
-        <div class="absolute -bottom-12 -left-10 flex items-center gap-3 rounded-xl bg-white py-3 pr-5 pl-3 text-gray-950 shadow-xl shadow-black/30 ring-1 ring-black/5">
+        <div class="absolute -bottom-12 -left-10 flex items-center gap-3 rounded-xl bg-white dark:bg-gray-900 py-3 pr-5 pl-3 text-gray-950 dark:text-white shadow-xl shadow-black/30 ring-1 ring-black/5 dark:ring-white/10">
             <span class="grid size-8 place-items-center rounded-lg bg-brand-600 text-white">
                 <x-icon name="shield-check" class="size-[1.1rem]" />
             </span>
             <div>
                 <p class="text-sm font-semibold">{{ __('Matched to order #1042') }}</p>
-                <p class="text-xs text-gray-500">{{ __('GTBank credit found · 2 min ago') }}</p>
+                <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('GTBank credit found · 2 min ago') }}</p>
             </div>
         </div>
     </div>

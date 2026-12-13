@@ -10,8 +10,8 @@
             </x-slot:corner>
         </x-form.input>
 
-        <label class="flex items-center gap-2.5 text-sm text-gray-700">
-            <input type="checkbox" name="remember" @checked(old('remember')) class="size-4 rounded border-gray-300 accent-brand-700">
+        <label class="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-200">
+            <input type="checkbox" name="remember" @checked(old('remember')) class="size-4 rounded border-gray-300 dark:border-white/15 accent-brand-700 dark:accent-brand-500">
             {{ __('Keep me logged in on this device') }}
         </label>
 
