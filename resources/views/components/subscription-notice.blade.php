@@ -40,8 +40,8 @@
 @if ($notice && ! $onBillingPage)
     <div role="status" @class([
         'flex flex-col gap-3 rounded-xl px-4 py-3 text-sm ring-1 sm:flex-row sm:items-center sm:justify-between',
-        'bg-red-50 text-red-800 ring-red-600/15' => $notice['tone'] === 'error',
-        'bg-amber-50 text-amber-900 ring-amber-600/20' => $notice['tone'] === 'warning',
+        'bg-red-50 text-red-800 ring-red-600/15 dark:bg-red-500/10 dark:text-red-200 dark:ring-red-400/20' => $notice['tone'] === 'error',
+        'bg-amber-50 text-amber-900 ring-amber-600/20 dark:bg-amber-500/10 dark:text-amber-200 dark:ring-amber-400/20' => $notice['tone'] === 'warning',
     ])>
         <p class="flex items-start gap-2.5">
             <x-icon :name="$notice['tone'] === 'error' ? 'exclamation-triangle' : 'lock-closed'" @class(['mt-px size-5', 'text-red-500' => $notice['tone'] === 'error', 'text-amber-600' => $notice['tone'] === 'warning']) />

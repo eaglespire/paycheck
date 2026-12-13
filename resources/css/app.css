@@ -3,11 +3,18 @@
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 
+/* Dark mode follows a "dark" class on <html>, set by resources/js/theme.js. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 [x-cloak] {
     display: none !important;
 }
 
 @layer base {
+    html.dark {
+        color-scheme: dark;
+    }
+
     html {
         /* Inter: single-storey "a" and open digits read better in money tables. */
         font-feature-settings: 'cv11', 'cv02', 'cv03', 'cv04';

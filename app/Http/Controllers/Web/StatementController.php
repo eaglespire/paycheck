@@ -66,7 +66,28 @@ class StatementController extends Controller
             'canEdit' => $business->hasActiveSubscription(),
             'canSuggest' => $suggester->enabled(),
             'canDelete' => $request->user()->can('deleteStatements', $business),
+            'balances' => $transactions === null ? [] : $this->balances($upload, $transactions->getCollection()),
         ]);
+    }
+
+    /**
+     * The running balance through the period, for the chart: the opening
+     * balance, then the balance after each row that shows one.
+     *
+     * @param  Collection<int, Transaction>  $transactions
+     * @return list<int>
+     */
+    private function balances(Upload $upload, Collection $transactions): array
+    {
+        $balances = $upload->opening_balance_kobo === null ? [] : [$upload->opening_balance_kobo];
+
+        foreach ($transactions as $transaction) {
+            if ($transaction->balance_after_kobo !== null) {
+                $balances[] = $transaction->balance_after_kobo;
+            }
+        }
+
+        return $balances;
     }
 
     /**
@@ -91,10 +112,12 @@ class StatementController extends Controller
             'id' => $transaction->ulid,
             'date' => $transaction->transacted_on->toDateString(),
             'dateLabel' => $transaction->transacted_on->translatedFormat('j M Y'),
+            'dayLabel' => $transaction->transacted_on->translatedFormat('l, j F Y'),
             'narration' => $transaction->narration,
             'reference' => $transaction->reference,
             'direction' => $transaction->direction->value,
             'amount' => $naira($transaction->amount_kobo),
+            'amountKobo' => $transaction->amount_kobo,
             'amountLabel' => Transaction::formatNaira($transaction->amount_kobo),
             'balance' => $naira($transaction->balance_after_kobo),
             'balanceLabel' => $transaction->balance_after_kobo === null ? '—' : Transaction::formatNaira($transaction->balance_after_kobo),

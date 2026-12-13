@@ -13,7 +13,7 @@
     </span>
     <span @class([
         'text-[1.05rem] font-semibold tracking-tight',
-        'text-gray-950' => ! $inverted,
+        'text-gray-950 dark:text-white' => ! $inverted,
         'text-white' => $inverted,
     ])>{{ config('app.name') }}</span>
 </span>

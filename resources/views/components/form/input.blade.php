@@ -7,8 +7,8 @@
 --}}
 
 @php
-    $baseClasses = 'block h-11 w-full rounded-lg border bg-white px-3.5 text-base text-gray-950 shadow-xs transition placeholder:text-gray-400 focus:ring-4 focus:outline-none';
-    $okClasses = 'border-gray-300 hover:border-gray-400 focus:border-brand-600 focus:ring-brand-600/15';
+    $baseClasses = 'block h-11 w-full rounded-lg border bg-white px-3.5 text-base text-gray-950 shadow-xs transition placeholder:text-gray-400 focus:ring-4 focus:outline-none dark:bg-white/5 dark:text-white dark:placeholder:text-gray-500';
+    $okClasses = 'border-gray-300 hover:border-gray-400 focus:border-brand-600 focus:ring-brand-600/15 dark:border-white/15 dark:hover:border-white/25 dark:focus:border-brand-500';
     $errorClasses = 'border-red-400 focus:border-red-500 focus:ring-red-500/10';
     $alpineErrorClasses = 'border-red-400! focus:border-red-500! focus:ring-red-500/10!';
     $hasServerError = ! $model && $errors->has($name);
@@ -16,10 +16,10 @@
 
 <div class="flex flex-col gap-2">
     <div class="flex items-center justify-between gap-4">
-        <label for="{{ $name }}" class="text-sm font-medium text-gray-800">
+        <label for="{{ $name }}" class="text-sm font-medium text-gray-800 dark:text-gray-200">
             {{ $label }}
             @if ($optional)
-                <span class="font-normal text-gray-400">({{ __('optional') }})</span>
+                <span class="font-normal text-gray-400 dark:text-gray-500">({{ __('optional') }})</span>
             @endif
         </label>
 
@@ -51,7 +51,7 @@
     @endif
 
     @if ($hint)
-        <p class="text-sm text-gray-500">{{ $hint }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400">{{ $hint }}</p>
     @endif
 
     @if ($model)

@@ -3,6 +3,8 @@ import { continueAfterSuccess, flash } from '../flash';
 
 const KINDS = ['income', 'expense', 'transfer', 'financing'];
 
+const naira = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' });
+
 /**
  * Pick the singular or plural form of a "one|many" message and fill in :count.
  */
@@ -16,7 +18,8 @@ function choose(message, count) {
  * Alpine component for a statement's rows: categorising them one at a time
  * or in bulk, offering to remember a rule for rows like the one just
  * categorised, accepting or asking for the AI's suggested categories, and
- * correcting, adding or deleting rows.
+ * correcting, adding or deleting rows. It also searches the rows, groups
+ * them by day, and totals money in and out by category.
  *
  * Categorising updates the row in place. Anything that changes several rows
  * or the balances reloads the page, so the balance check shown is the server's.
@@ -34,6 +37,9 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
     return {
         rows,
         filter: 'all',
+        search: '',
+        picker: null,
+        pickerQuery: '',
         selected: [],
         bulkCategory: '',
         similar: null,
@@ -74,7 +80,104 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
         },
 
         isVisible(row) {
-            return this.matches(row, this.filter);
+            return this.matches(row, this.filter) && this.matchesSearch(row);
+        },
+
+        matchesSearch(row) {
+            const query = this.search.trim().toLowerCase();
+
+            return query === '' || [row.narration, row.reference ?? '', row.amountLabel, row.amount, this.categoryName(row.category)]
+                .some((value) => String(value).toLowerCase().includes(query));
+        },
+
+        /**
+         * The rows shown, grouped by day, in statement order.
+         */
+        get days() {
+            const days = [];
+
+            this.rows.filter((row) => this.isVisible(row)).forEach((row) => {
+                const last = days[days.length - 1];
+
+                if (last?.date === row.date) {
+                    last.rows.push(row);
+                } else {
+                    days.push({ date: row.date, label: row.dayLabel, rows: [row] });
+                }
+            });
+
+            return days;
+        },
+
+        /**
+         * Money moving one way, totalled by category: the biggest four, then
+         * everything else together. Rows with no category are counted apart.
+         */
+        breakdown(direction) {
+            const rows = this.rows.filter((row) => row.direction === direction);
+            const total = rows.reduce((sum, row) => sum + row.amountKobo, 0);
+            const totals = new Map();
+
+            rows.forEach((row) => {
+                const name = row.category ? this.categoryName(row.category) : '';
+                totals.set(name, (totals.get(name) ?? 0) + row.amountKobo);
+            });
+
+            const categorised = [...totals].filter(([name]) => name !== '').sort((a, b) => b[1] - a[1]);
+            const items = categorised.slice(0, 4).map(([name, kobo]) => ({ name, kobo, kind: 'category' }));
+            const rest = categorised.slice(4).reduce((sum, [, kobo]) => sum + kobo, 0);
+
+            if (rest > 0) {
+                items.push({ name: text.everythingElse, kobo: rest, kind: 'rest' });
+            }
+
+            if (totals.has('')) {
+                items.push({ name: text.uncategorised, kobo: totals.get(''), kind: 'uncategorised' });
+            }
+
+            return items.map((item) => ({ ...item, label: naira.format(item.kobo / 100), share: total > 0 ? item.kobo / total : 0 }));
+        },
+
+        /**
+         * Open the category picker under the clicked pill.
+         */
+        openPicker(row, anchor) {
+            const reopening = this.picker?.row === row;
+            this.picker = null;
+            this.pickerQuery = '';
+
+            if (!reopening) {
+                this.$nextTick(() => (this.picker = { row, anchor }));
+            }
+        },
+
+        get pickerGroups() {
+            if (!this.picker) {
+                return [];
+            }
+
+            const query = this.pickerQuery.trim().toLowerCase();
+
+            return this.groupsFor(this.picker.row.direction)
+                .map((group) => ({ ...group, categories: group.categories.filter((category) => category.name.toLowerCase().includes(query)) }))
+                .filter((group) => group.categories.length > 0);
+        },
+
+        async pick(categoryId) {
+            const row = this.picker.row;
+            this.picker = null;
+
+            if ((categoryId || null) !== row.category) {
+                await this.setCategory(row, categoryId);
+            }
+        },
+
+        pickFirst() {
+            const first = this.pickerGroups[0]?.categories[0];
+
+            if (first) {
+                this.pick(first.id);
+            }
         },
 
         count(filter) {

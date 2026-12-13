@@ -109,7 +109,8 @@ describe('one statement', function () {
             ->assertOk()
             ->assertSee('Statement for 1 Nov 2026 – 30 Nov 2026')
             ->assertSee('Balances add up')
-            ->assertSeeInOrder(['Money in', '₦50,000.00', 'Money out', '₦20,000.00', 'Closing balance', '₦130,000.00'])
+            ->assertSeeInOrder(['Closing balance', '₦130,000.00', 'Money in', '₦50,000.00', 'Money out', '₦20,000.00'])
+            ->assertViewHas('balances', [10_000_000, 15_000_000, 13_000_000])
             ->assertViewHas('rows', fn (array $rows): bool => array_map(fn (array $row): array => Arr::only($row, ['narration', 'reference', 'direction', 'amount', 'balanceLabel', 'flagged']), $rows) === [
                 ['narration' => 'TRF FROM ADA OKAFOR', 'reference' => 'REF001', 'direction' => 'credit', 'amount' => '50000.00', 'balanceLabel' => '₦150,000.00', 'flagged' => false],
                 ['narration' => 'POS PURCHASE SHOPRITE', 'reference' => null, 'direction' => 'debit', 'amount' => '20000.00', 'balanceLabel' => '₦130,000.00', 'flagged' => false],
