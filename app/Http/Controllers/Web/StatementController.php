@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\TransactionSource;
 use App\Enums\UploadType;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\Business;
+use App\Models\Transaction;
 use App\Models\Upload;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 
 /**
@@ -47,13 +50,58 @@ class StatementController extends Controller
     {
         $upload->load(['bankAccount' => fn ($query) => $query->withTrashed()->with('bank'), 'uploader']);
 
+        $transactions = $upload->wasRead()
+            ? $upload->transactions()->with('category')->orderBy('transacted_on')->orderBy('id')->paginate(250)
+            : null;
+
         return view('businesses.statement', [
             'business' => $business,
             'statement' => $upload,
-            'transactions' => $upload->wasRead()
-                ? $upload->transactions()->orderBy('transacted_on')->orderBy('id')->paginate(250)
-                : null,
+            'transactions' => $transactions,
+            'rows' => $transactions === null ? [] : $this->rows($upload, $transactions->getCollection()),
+            'categories' => $business->categories()->active()->orderBy('name')->get(),
+            'categorised' => $upload->transactions()->whereNotNull('category_id')->count(),
+            'canEdit' => $business->hasActiveSubscription(),
             'canDelete' => $request->user()->can('deleteStatements', $business),
         ]);
+    }
+
+    /**
+     * The rows as the page's script needs them: values for the edit form,
+     * labels for showing, and whether the balance check flagged the row.
+     *
+     * @param  Collection<int, Transaction>  $transactions
+     * @return list<array<string, mixed>>
+     */
+    private function rows(Upload $upload, Collection $transactions): array
+    {
+        $flagged = [];
+        $mismatches = $upload->summary('balance_check.mismatches');
+
+        foreach (is_array($mismatches) ? $mismatches : [] as $mismatch) {
+            $flagged[$mismatch['date'].'|'.$mismatch['shown_kobo']] = true;
+        }
+
+        $naira = fn (?int $kobo): ?string => $kobo === null ? null : number_format($kobo / 100, 2, '.', '');
+
+        return array_values($transactions->map(fn (Transaction $transaction): array => [
+            'id' => $transaction->ulid,
+            'date' => $transaction->transacted_on->toDateString(),
+            'dateLabel' => $transaction->transacted_on->translatedFormat('j M Y'),
+            'narration' => $transaction->narration,
+            'reference' => $transaction->reference,
+            'direction' => $transaction->direction->value,
+            'amount' => $naira($transaction->amount_kobo),
+            'amountLabel' => Transaction::formatNaira($transaction->amount_kobo),
+            'balance' => $naira($transaction->balance_after_kobo),
+            'balanceLabel' => $transaction->balance_after_kobo === null ? '—' : Transaction::formatNaira($transaction->balance_after_kobo),
+            'category' => $transaction->category?->isArchived() === false ? $transaction->category->ulid : null,
+            'archivedCategory' => $transaction->category?->isArchived() === true ? $transaction->category->name : null,
+            'categorySource' => $transaction->category_source?->value,
+            'corrected' => $transaction->corrected_at !== null,
+            'added' => $transaction->source === TransactionSource::Manual,
+            'flagged' => $transaction->balance_after_kobo !== null
+                && isset($flagged[$transaction->transacted_on->toDateString().'|'.$transaction->balance_after_kobo]),
+        ])->all());
     }
 }

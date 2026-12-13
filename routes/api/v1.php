@@ -5,6 +5,8 @@ use App\Http\Controllers\Api\V1\ActivityController;
 use App\Http\Controllers\Api\V1\BankAccountController;
 use App\Http\Controllers\Api\V1\BankController;
 use App\Http\Controllers\Api\V1\BusinessController;
+use App\Http\Controllers\Api\V1\CategoryController;
+use App\Http\Controllers\Api\V1\CategoryRuleController;
 use App\Http\Controllers\Api\V1\ClientController;
 use App\Http\Controllers\Api\V1\CurrentUserController;
 use App\Http\Controllers\Api\V1\InvitationController;
@@ -15,6 +17,7 @@ use App\Http\Controllers\Api\V1\PlanController;
 use App\Http\Controllers\Api\V1\PracticeController;
 use App\Http\Controllers\Api\V1\StatementController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
+use App\Http\Controllers\Api\V1\TransactionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -109,6 +112,26 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::get('statements/{upload}', [StatementController::class, 'show'])->name('statements.show');
                 Route::get('statements/{upload}/transactions', [StatementController::class, 'transactions'])->name('statements.transactions');
                 Route::delete('statements/{upload}', [StatementController::class, 'destroy'])->name('statements.destroy');
+                Route::post('statements/{upload}/transactions', [TransactionController::class, 'store'])
+                    ->middleware('subscribed')
+                    ->name('statements.transactions.store');
+
+                Route::middleware('subscribed')->group(function () {
+                    Route::post('transactions/category', [TransactionController::class, 'categorise'])->name('transactions.categorise');
+                    Route::patch('transactions/{transaction}', [TransactionController::class, 'update'])->name('transactions.update');
+                    Route::delete('transactions/{transaction}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
+                    Route::put('transactions/{transaction}/category', [TransactionController::class, 'category'])->name('transactions.category');
+                });
+
+                Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
+                Route::get('category-rules', [CategoryRuleController::class, 'index'])->name('category-rules.index');
+                Route::middleware('subscribed')->group(function () {
+                    Route::post('categories', [CategoryController::class, 'store'])->name('categories.store');
+                    Route::patch('categories/{category}', [CategoryController::class, 'update'])->name('categories.update');
+                    Route::delete('categories/{category}', [CategoryController::class, 'destroy'])->name('categories.destroy');
+                    Route::post('category-rules', [CategoryRuleController::class, 'store'])->name('category-rules.store');
+                    Route::delete('category-rules/{categoryRule}', [CategoryRuleController::class, 'destroy'])->name('category-rules.destroy');
+                });
 
                 Route::post('bank-accounts/lookup', [BankAccountController::class, 'lookup'])
                     ->middleware('throttle:bank-account-name-checks')

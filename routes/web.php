@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\BillingCallbackController;
 use App\Http\Controllers\Web\BillingController;
 use App\Http\Controllers\Web\BusinessController;
 use App\Http\Controllers\Web\BusinessOverviewController;
+use App\Http\Controllers\Web\CategoryController;
 use App\Http\Controllers\Web\ClientController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\InvitationController;
@@ -38,6 +39,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('b/{business}/activity', ActivityController::class)->name('businesses.activity');
         Route::get('b/{business}/billing', BillingController::class)->name('businesses.billing');
         Route::get('b/{business}/clients', ClientController::class)->name('businesses.clients');
+        Route::get('b/{business}/categories', CategoryController::class)->name('businesses.categories');
 
         Route::middleware('can:manageStatements,business')->scopeBindings()->group(function () {
             Route::get('b/{business}/statements', [StatementController::class, 'index'])->name('businesses.statements');

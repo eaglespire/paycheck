@@ -95,6 +95,19 @@ class BusinessPolicy
     }
 
     /**
+     * The owner and the accountant can manage the categories and the rules
+     * that file rows under them, since they keep the books.
+     */
+    public function manageCategories(User $user, Business $business): Response
+    {
+        return match ($user->roleIn($business)) {
+            BusinessRole::Owner, BusinessRole::Accountant => Response::allow(),
+            null => Response::denyAsNotFound(),
+            default => Response::deny(__('Only the owner or the accountant can manage categories.')),
+        };
+    }
+
+    /**
      * Only the owner can delete a statement, because it removes its rows from the records.
      */
     public function deleteStatements(User $user, Business $business): Response

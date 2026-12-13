@@ -10,6 +10,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Money that moved in or out of an account. The amount is always positive;
  * the direction ("credit" for money in, "debit" for money out) gives the sign.
  *
+ * "category_source" says how it got its category: "manual" (a person chose
+ * it), "rule" or "built_in" (filed automatically), or null if it has none.
+ * "corrected" is true once a person has corrected a detail the AI read.
+ *
  * @mixin Transaction
  */
 class TransactionResource extends JsonResource
@@ -31,6 +35,9 @@ class TransactionResource extends JsonResource
             'narration' => $this->narration,
             'reference' => $this->reference,
             'source' => $this->source->value,
+            'category' => new CategoryResource($this->whenLoaded('category')),
+            'category_source' => $this->category_source?->value,
+            'corrected' => $this->corrected_at !== null,
         ];
     }
 }

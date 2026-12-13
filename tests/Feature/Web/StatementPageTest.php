@@ -8,7 +8,9 @@ use App\Models\Business;
 use App\Models\Subscription;
 use App\Models\Upload;
 use App\Models\User;
+use App\Services\Categories\SeedDefaultCategories;
 use App\Services\Statements\ReadStatement;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Js;
 use Tests\Fakes\FakeStatementReader;
@@ -108,8 +110,36 @@ describe('one statement', function () {
             ->assertSee('Statement for 1 Nov 2026 – 30 Nov 2026')
             ->assertSee('Balances add up')
             ->assertSeeInOrder(['Money in', '₦50,000.00', 'Money out', '₦20,000.00', 'Closing balance', '₦130,000.00'])
-            ->assertSeeInOrder(['TRF FROM ADA OKAFOR', 'Ref: REF001', '₦150,000.00', 'POS PURCHASE SHOPRITE'])
+            ->assertViewHas('rows', fn (array $rows): bool => array_map(fn (array $row): array => Arr::only($row, ['narration', 'reference', 'direction', 'amount', 'balanceLabel', 'flagged']), $rows) === [
+                ['narration' => 'TRF FROM ADA OKAFOR', 'reference' => 'REF001', 'direction' => 'credit', 'amount' => '50000.00', 'balanceLabel' => '₦150,000.00', 'flagged' => false],
+                ['narration' => 'POS PURCHASE SHOPRITE', 'reference' => null, 'direction' => 'debit', 'amount' => '20000.00', 'balanceLabel' => '₦130,000.00', 'flagged' => false],
+            ])
             ->assertSee('Delete');
+    });
+
+    it('offers the business’s active categories and the controls to correct rows', function () {
+        app(SeedDefaultCategories::class)->handle($this->business);
+        $upload = ($this->readStatement)();
+        $this->business->categories()->where('name', 'Rent')->update(['archived_at' => now()]);
+
+        $this->actingAs($this->owner)
+            ->get(route('businesses.statements.show', [$this->business, $upload]))
+            ->assertViewHas('categories', fn ($categories): bool => $categories->contains('name', 'Sales') && ! $categories->contains('name', 'Rent'))
+            ->assertViewHas('categorised', 0)
+            ->assertSee('statementRows')
+            ->assertSee('Add a missing row')
+            ->assertSee(route('businesses.categories', $this->business), escape: false);
+    });
+
+    it('hides correcting on a read-only business', function () {
+        $upload = ($this->readStatement)();
+        $this->business->subscription->update(['status' => 'expired']);
+
+        $this->actingAs($this->owner)
+            ->get(route('businesses.statements.show', [$this->business, $upload]))
+            ->assertOk()
+            ->assertDontSee('Add a missing row')
+            ->assertDontSee('Save correction');
     });
 
     it('says what needs checking and marks the row', function () {
@@ -130,7 +160,7 @@ describe('one statement', function () {
             ->assertSee('The account number on the statement (9999999999) doesn’t match '.$upload->bankAccount->auditLabel().'.')
             ->assertSee('comes to ₦130,000.00, but the statement’s closing balance is ₦131,000.00.')
             ->assertSee('On 1 row, the balance doesn’t follow from the row before.')
-            ->assertSee('The balance here doesn’t follow from the row before');
+            ->assertViewHas('rows', fn (array $rows): bool => array_column($rows, 'flagged') === [true, false]);
     });
 
     it('waits while the statement is read', function () {

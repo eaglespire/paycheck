@@ -223,6 +223,16 @@ class Business extends Model
     }
 
     /**
+     * Get the business's remembered rules for categorising rows.
+     *
+     * @return HasMany<CategoryRule, $this>
+     */
+    public function categoryRules(): HasMany
+    {
+        return $this->hasMany(CategoryRule::class);
+    }
+
+    /**
      * Get the business's bank accounts.
      *
      * @return HasMany<BankAccount, $this>

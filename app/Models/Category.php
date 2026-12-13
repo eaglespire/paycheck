@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CategoryKind;
+use App\Enums\TransactionDirection;
 use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -101,5 +102,39 @@ class Category extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(Transaction::class);
+    }
+
+    /**
+     * Get the remembered rules that file rows under this category.
+     *
+     * @return HasMany<CategoryRule, $this>
+     */
+    public function rules(): HasMany
+    {
+        return $this->hasMany(CategoryRule::class);
+    }
+
+    /**
+     * Determine whether the category can hold money moving this way.
+     * Income is only money in and expenses only money out; transfers and
+     * financing go either way.
+     */
+    public function fits(TransactionDirection $direction): bool
+    {
+        return match ($this->kind) {
+            CategoryKind::Income => $direction === TransactionDirection::Credit,
+            CategoryKind::Expense => $direction === TransactionDirection::Debit,
+            CategoryKind::Transfer, CategoryKind::Financing => true,
+        };
+    }
+
+    /**
+     * Explain which way money in this category must move, for when a row doesn't fit.
+     */
+    public function fitMessage(): string
+    {
+        return $this->kind === CategoryKind::Income
+            ? __('“:name” is an income category, so it’s only for money in.', ['name' => $this->name])
+            : __('“:name” is an expense category, so it’s only for money out.', ['name' => $this->name]);
     }
 }

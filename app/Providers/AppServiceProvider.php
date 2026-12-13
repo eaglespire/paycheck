@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\BusinessInvitation;
+use App\Models\Category;
+use App\Models\CategoryRule;
+use App\Models\Transaction;
 use App\Models\Upload;
 use App\Models\User;
 use App\Services\Statements\AnthropicStatementReader;
@@ -77,6 +80,9 @@ class AppServiceProvider extends ServiceProvider
             'business_invitation' => BusinessInvitation::class,
             'bank_account' => BankAccount::class,
             'upload' => Upload::class,
+            'transaction' => Transaction::class,
+            'category' => Category::class,
+            'category_rule' => CategoryRule::class,
         ]);
     }
 

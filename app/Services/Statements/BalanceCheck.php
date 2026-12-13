@@ -44,14 +44,24 @@ readonly class BalanceCheck
      */
     public static function of(StatementReading $reading): self
     {
+        return self::ofLines($reading->lines, $reading->openingBalanceKobo, $reading->closingBalanceKobo);
+    }
+
+    /**
+     * Check rows, oldest first, against a statement's opening and closing balances.
+     *
+     * @param  list<StatementLine>  $lines
+     */
+    public static function ofLines(array $lines, ?int $openingBalanceKobo, ?int $closingBalanceKobo): self
+    {
         $credits = 0;
         $debits = 0;
-        $balance = $reading->openingBalanceKobo;
+        $balance = $openingBalanceKobo;
         $mismatches = [];
         $mismatchCount = 0;
         $hasRunningBalances = false;
 
-        foreach ($reading->lines as $index => $line) {
+        foreach ($lines as $index => $line) {
             if ($line->direction === TransactionDirection::Credit) {
                 $credits += $line->amountKobo;
             } else {
@@ -84,10 +94,10 @@ readonly class BalanceCheck
             $balance = $line->balanceAfterKobo;
         }
 
-        $expectedClosing = $reading->openingBalanceKobo === null ? null : $reading->openingBalanceKobo + $credits - $debits;
-        $totalsAddUp = $expectedClosing === null || $reading->closingBalanceKobo === null
+        $expectedClosing = $openingBalanceKobo === null ? null : $openingBalanceKobo + $credits - $debits;
+        $totalsAddUp = $expectedClosing === null || $closingBalanceKobo === null
             ? null
-            : $expectedClosing === $reading->closingBalanceKobo;
+            : $expectedClosing === $closingBalanceKobo;
 
         $result = match (true) {
             $mismatchCount > 0 || $totalsAddUp === false => self::Failed,

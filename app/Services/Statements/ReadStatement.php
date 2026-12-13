@@ -10,6 +10,7 @@ use App\Models\BankAccount;
 use App\Models\Transaction;
 use App\Models\Upload;
 use App\Services\Activity\RecordActivity;
+use App\Services\Categories\CategoriseByRules;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,12 +23,15 @@ use Illuminate\Support\Facades\Storage;
  * statement are skipped, but only when the running balance matches too,
  * because two genuine payments can share a date, amount and reference.
  *
+ * The business's rules then categorise what they can.
+ *
  * Safe to run twice: a second run replaces the rows the first one saved.
  */
 class ReadStatement
 {
     public function __construct(
         private StatementReader $reader,
+        private CategoriseByRules $categoriseByRules,
         private RecordActivity $recordActivity,
     ) {}
 
@@ -101,6 +105,8 @@ class ReadStatement
                 $transaction->save();
                 $saved++;
             }
+
+            $this->categoriseByRules->handle($upload->business, $upload->transactions()->get());
 
             $upload->forceFill([
                 'status' => $check->passed() && $accountMatches !== false ? UploadStatus::Completed : UploadStatus::NeedsReview,

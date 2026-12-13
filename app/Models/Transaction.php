@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CategorySource;
 use App\Enums\TransactionDirection;
 use App\Enums\TransactionSource;
 use Database\Factories\TransactionFactory;
@@ -26,6 +27,7 @@ use Illuminate\Support\Number;
  * @property int $bank_account_id
  * @property int|null $upload_id
  * @property int|null $category_id
+ * @property CategorySource|null $category_source
  * @property TransactionDirection $direction
  * @property int $amount_kobo
  * @property int|null $balance_after_kobo
@@ -36,6 +38,7 @@ use Illuminate\Support\Number;
  * @property string|null $counterparty_name
  * @property TransactionSource $source
  * @property string $fingerprint
+ * @property Carbon|null $corrected_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
@@ -45,7 +48,7 @@ use Illuminate\Support\Number;
  * @property-read Category|null $category
  */
 #[Fillable([
-    'bank_account_id', 'upload_id', 'category_id', 'direction', 'amount_kobo', 'balance_after_kobo',
+    'bank_account_id', 'upload_id', 'category_id', 'category_source', 'direction', 'amount_kobo', 'balance_after_kobo',
     'transacted_on', 'value_date', 'narration', 'reference', 'counterparty_name', 'source',
 ])]
 class Transaction extends Model
@@ -90,11 +93,13 @@ class Transaction extends Model
     {
         return [
             'direction' => TransactionDirection::class,
+            'category_source' => CategorySource::class,
             'source' => TransactionSource::class,
             'amount_kobo' => 'integer',
             'balance_after_kobo' => 'integer',
             'transacted_on' => 'date',
             'value_date' => 'date',
+            'corrected_at' => 'datetime',
         ];
     }
 

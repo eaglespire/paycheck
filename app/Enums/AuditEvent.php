@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use Carbon\CarbonImmutable;
+
 /**
  * Something worth recording in the audit log.
  *
@@ -29,6 +31,18 @@ enum AuditEvent: string
     case StatementRead = 'statement.read';
     case StatementReadFailed = 'statement.read_failed';
     case StatementDeleted = 'statement.deleted';
+
+    case TransactionCorrected = 'transaction.corrected';
+    case TransactionAdded = 'transaction.added';
+    case TransactionDeleted = 'transaction.deleted';
+
+    case CategoryAdded = 'category.added';
+    case CategoryRenamed = 'category.renamed';
+    case CategoryArchived = 'category.archived';
+    case CategoryRestored = 'category.restored';
+    case CategoryDeleted = 'category.deleted';
+    case CategoryRuleAdded = 'category_rule.added';
+    case CategoryRuleDeleted = 'category_rule.deleted';
 
     case ClientAdded = 'practice.client_added';
     case ClientRemoved = 'practice.client_removed';
@@ -65,6 +79,7 @@ enum AuditEvent: string
     {
         $value = fn (string $key): string => is_scalar($properties[$key] ?? null) ? (string) $properties[$key] : '';
         $role = fn (string $key): string => mb_strtolower(BusinessRole::tryFrom($value($key))?->label() ?? $value($key));
+        $date = fn (string $key): string => preg_match('/^\d{4}-\d{2}-\d{2}$/', $value($key)) === 1 ? CarbonImmutable::parse($value($key))->translatedFormat('j M Y') : $value($key);
 
         return match ($this) {
             self::BusinessCreated => __(':actor created :business', ['actor' => $actor, 'business' => $value('label')]),
@@ -86,6 +101,18 @@ enum AuditEvent: string
             self::StatementRead => trans_choice(':count row was saved from a statement for :account|:count rows were saved from a statement for :account', (int) $value('rows'), ['account' => $value('account')]),
             self::StatementReadFailed => __('A statement for :account couldn’t be read', ['account' => $value('account')]),
             self::StatementDeleted => __(':actor deleted a statement for :account', ['actor' => $actor, 'account' => $value('account')]),
+
+            self::TransactionCorrected => __(':actor corrected a row from :date on a statement for :account', ['actor' => $actor, 'date' => $date('date'), 'account' => $value('account')]),
+            self::TransactionAdded => __(':actor added a :amount row from :date to a statement for :account', ['actor' => $actor, 'amount' => $value('amount'), 'date' => $date('date'), 'account' => $value('account')]),
+            self::TransactionDeleted => __(':actor deleted a :amount row from :date on a statement for :account', ['actor' => $actor, 'amount' => $value('amount'), 'date' => $date('date'), 'account' => $value('account')]),
+
+            self::CategoryAdded => __(':actor added the category “:name”', ['actor' => $actor, 'name' => $value('name')]),
+            self::CategoryRenamed => __(':actor renamed the category “:from” to “:to”', ['actor' => $actor, 'from' => $value('from'), 'to' => $value('to')]),
+            self::CategoryArchived => __(':actor archived the category “:name”', ['actor' => $actor, 'name' => $value('name')]),
+            self::CategoryRestored => __(':actor brought back the category “:name”', ['actor' => $actor, 'name' => $value('name')]),
+            self::CategoryDeleted => __(':actor deleted the category “:name”', ['actor' => $actor, 'name' => $value('name')]),
+            self::CategoryRuleAdded => trans_choice(':actor filed rows containing “:phrase” under :category, starting with :count row|:actor filed rows containing “:phrase” under :category, starting with :count rows', (int) $value('rows'), ['actor' => $actor, 'phrase' => $value('phrase'), 'category' => $value('category')]),
+            self::CategoryRuleDeleted => __(':actor stopped filing rows containing “:phrase” under :category', ['actor' => $actor, 'phrase' => $value('phrase'), 'category' => $value('category')]),
 
             self::ClientAdded => __(':actor added :client as a client', ['actor' => $actor, 'client' => $value('label')]),
             self::ClientRemoved => __(':actor stopped managing :client', ['actor' => $actor, 'client' => $value('label')]),
@@ -127,7 +154,10 @@ enum AuditEvent: string
             self::InvitationSent, self::InvitationResent, self::InvitationCancelled => 'envelope',
             self::MemberJoined, self::MemberRoleChanged, self::MemberRemoved, self::MemberLeft => 'users',
             self::BankAccountAdded, self::BankAccountRestored, self::BankAccountRenamed, self::BankAccountRemoved => 'building-library',
-            self::StatementUploaded, self::StatementRead, self::StatementReadFailed, self::StatementDeleted => 'document-text',
+            self::StatementUploaded, self::StatementRead, self::StatementReadFailed, self::StatementDeleted,
+            self::TransactionCorrected, self::TransactionAdded, self::TransactionDeleted => 'document-text',
+            self::CategoryAdded, self::CategoryRenamed, self::CategoryArchived, self::CategoryRestored, self::CategoryDeleted,
+            self::CategoryRuleAdded, self::CategoryRuleDeleted => 'tag',
             self::ClientAdded, self::ClientRemoved, self::PracticeLinked, self::PracticeRemoved,
             self::LinkRequestAccepted, self::LinkRequestDeclined => 'briefcase',
             self::LinkRequestSent, self::LinkRequestResent, self::LinkRequestCancelled => 'envelope',

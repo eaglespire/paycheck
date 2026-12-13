@@ -193,9 +193,21 @@ StatementIQ, step 1 of 3: upload a bank statement PDF and get its rows as record
 - **Overlapping statements:** a row already saved from another statement of the same account is skipped, but only when its date, amount, direction, reference **and running balance** all match. Without a running balance, two identical payments could be real, so both are kept.
 - **Couldn't read** (not a statement, not naira, too long, unclear) shows the reason. If the AI service is down, the job tries 3 times over about 6 minutes, then asks for the statement to be uploaded again.
 - **Monthly allowance:** Starter 5, Business 20 (from `config/plans.php`). A trial gets the Starter allowance. Failed readings don't count; deleted statements do. A client covered only by its accounting firm's plan has no limit of its own for now. Uploading needs an active plan.
-- Not built yet: correcting rows and categories (step 2), Excel export and the turnover tracker (step 3), password-protected PDFs, CSV statements, bulk upload for firms.
+- **Categorising (step 2a):** each row has a category picker that only offers categories that fit (income only for money in, expenses only for money out; transfers and financing for either). Filters show all rows, those not categorised, those that don't add up, money in and money out, with an "x of y categorised" bar. Tick rows to file several at once.
+- **Rows like this one:** after you categorise a row, if other rows share its words (e.g. "NIP TRF FROM CHIOMA OKEKE"), a card offers to file them too. Saying yes saves a **rule**, so rows with those words are filed for you on future statements and marked **auto**. Rows someone filed by hand are never changed by a rule.
+- **Built-in rules** file obvious bank lines (SMS alert fees, stamp duty, maintenance fees, EMTL, airtime, electricity, reversals) as each statement is read. They're in `app/Services/Categories/BuiltInRules.php`, and skip any category that's been archived.
+- **Correcting rows:** the pencil on a row corrects its date, description, amount, direction, balance or reference; you can also delete a row or add a missing one. The balance check runs again after every change, so a statement can move from **Needs a look** to **Balances add up**. Corrected rows are marked, and every change goes into the activity log with the old and new values. Rows can't be changed while a statement is still being read.
+- Not built yet: AI category suggestions (step 2b), Excel export and the turnover tracker (step 3), password-protected PDFs, CSV statements, bulk upload for firms.
 
 To try it: put an `OPENAI_API_KEY` in `.env` (or set `STATEMENTS_AI_DRIVER=anthropic` and add an `ANTHROPIC_API_KEY`), keep the queue running (`composer run dev`), add a naira bank account, then open **Statements** in the sidebar and upload a PDF statement.
+
+### Categories (`/b/{business}/categories`, owner and accountant)
+
+Every business starts with 17 categories in four kinds: income (only money in under these counts toward turnover), expenses, transfers and financing.
+
+- **Add, rename or archive** categories. A category that rows use can't be deleted, only archived, so those rows keep it; archived ones are hidden from the pickers and tucked away on this page, and can be restored.
+- **Rules** saved from the statement page are listed here, newest first, and can be deleted. Deleting a rule doesn't change rows it already filed.
+- Changing categories and rules needs an active plan.
 
 ### Activity log (`/b/{business}/activity`)
 
@@ -266,6 +278,9 @@ The pages use the same API that the mobile app and outside developers will use.
 | Team | `members` (list, change role, remove), `invitations` (list, send, resend, cancel), `POST invitations/accept` |
 | Bank accounts | `bank-accounts` (list, add, rename, remove), `POST bank-accounts/lookup` |
 | Statements | `GET/POST statements` (upload as multipart: `bank_account`, `file`), `GET statements/{statement}`, `GET statements/{statement}/transactions`, `DELETE statements/{statement}` (owner). A new upload starts as `pending`; check it until it's `completed`, `needs_review` or `failed`. |
+| Rows | `POST statements/{statement}/transactions` (add a missing row: `date`, `narration`, `direction`, `amount`, optional `balance`, `reference`), `PATCH transactions/{transaction}` (correct any of those), `DELETE transactions/{transaction}`. Each re-runs the balance check. `PUT transactions/{transaction}/category` (`category` or null) may return `meta.similar` (`phrase`, `direction`, `count`); `POST transactions/category` (`transactions`, up to 500, and `category`) files several. |
+| Categories | `GET/POST categories` (`name`, `kind`), `PATCH categories/{category}` (`name` and/or `archived`), `DELETE categories/{category}` (409 if rows use it) |
+| Rules | `GET/POST category-rules` (`phrase`, `direction`, `category`; returns `meta.applied`, the rows filed now), `DELETE category-rules/{rule}` |
 | Activity | `GET activity` |
 | Billing | `GET subscription`, `GET subscription/payments`, `POST subscription/checkout`, `/plan`, `/cancel`, `/resume`, `/card-link` |
 | Webhooks | `POST /api/webhooks/paystack` (Paystack only, signature checked) |
@@ -310,7 +325,9 @@ Run one file with `php artisan test --compact tests/Feature/Services/Billing/Che
 - **CAC numbers and TINs aren't verified**, only format-checked. Confirming they're real and belong to the business needs a paid lookup service (e.g. Dojah, Prembly, VerifyMe); best added with NRS e-invoicing.
 - **Client ownership handover:** clients a firm adds are owned by the firm's owner for now.
 - **Accountant plan limit:** the 10-client limit isn't enforced until that plan goes on sale.
-- **Statement reading accuracy** hasn't been measured on real statements yet, so the model isn't chosen (see section 2). Try 2–3 banks' statements before launch.
+- **Statement reading accuracy** has been tried on Zenith and FirstBank statements with `gpt-6-luna` (see section 2). Still to try: long statements, scanned ones, and more banks.
+- **Added rows and running balances:** a row added by hand sorts last among rows on the same date, so if it really happened earlier that day, the balance check may flag the row after it.
+- **Reading a statement again** replaces its rows, so categories and corrections made by hand are lost. Re-reading isn't offered yet; when it is, it should keep them.
 - **Statement allowance for accounting firms:** a client covered by its firm has no monthly limit of its own; a firm-wide allowance comes with the Accountant plan.
 - **Pay-as-you-go** per statement isn't built; uploading needs a trial or a plan for now.
 - **USD accounts:** how USD amounts are stored and converted for turnover is still to decide (Week 2).

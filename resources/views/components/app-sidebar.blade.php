@@ -26,6 +26,9 @@
             @endcan
             <x-nav.link icon="users" :href="route('businesses.team', $business)" :active="request()->routeIs('businesses.team')">{{ __('Team') }}</x-nav.link>
             <x-nav.link icon="building-library" :href="route('businesses.bank-accounts', $business)" :active="request()->routeIs('businesses.bank-accounts')">{{ __('Bank accounts') }}</x-nav.link>
+            @can('manageCategories', $business)
+                <x-nav.link icon="tag" :href="route('businesses.categories', $business)" :active="request()->routeIs('businesses.categories')">{{ __('Categories') }}</x-nav.link>
+            @endcan
             @can('viewActivity', $business)
                 <x-nav.link icon="clock" :href="route('businesses.activity', $business)" :active="request()->routeIs('businesses.activity')">{{ __('Activity') }}</x-nav.link>
             @endcan
