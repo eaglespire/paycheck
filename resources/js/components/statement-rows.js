@@ -4,9 +4,19 @@ import { continueAfterSuccess, flash } from '../flash';
 const KINDS = ['income', 'expense', 'transfer', 'financing'];
 
 /**
+ * Pick the singular or plural form of a "one|many" message and fill in :count.
+ */
+function choose(message, count) {
+    const [one, many] = message.split('|');
+
+    return (count === 1 || many === undefined ? one : many).replace(':count', count);
+}
+
+/**
  * Alpine component for a statement's rows: categorising them one at a time
  * or in bulk, offering to remember a rule for rows like the one just
- * categorised, and correcting, adding or deleting rows.
+ * categorised, accepting or asking for the AI's suggested categories, and
+ * correcting, adding or deleting rows.
  *
  * Categorising updates the row in place. Anything that changes several rows
  * or the balances reloads the page, so the balance check shown is the server's.
@@ -15,7 +25,8 @@ const KINDS = ['income', 'expense', 'transfer', 'financing'];
  * @param {Array} options.rows        The rows on this page, as the page renders them.
  * @param {Array} options.categories  The business's active categories: { id, name, kind }.
  * @param {object} options.kindLabels Kind => label, for the category groups.
- * @param {object} options.urls       category, categorise, rules, update, destroy (with __ID__), store.
+ * @param {object} options.urls       category, categorise, rules, update, destroy (with __ID__), store,
+ *                                    suggest, acceptSuggestions.
  * @param {object} options.text       Messages shown after a reload.
  * @param {number} options.categorised How many of the statement's rows have a category.
  */
@@ -28,6 +39,7 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
         similar: null,
         categorised,
         busy: false,
+        suggesting: false,
         notice: '',
 
         editing: false,
@@ -54,6 +66,7 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
             return {
                 all: true,
                 uncategorised: !row.category,
+                suggested: !row.category && Boolean(row.suggested),
                 flagged: row.flagged,
                 in: row.direction === 'credit',
                 out: row.direction === 'debit',
@@ -77,14 +90,17 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
          */
         async setCategory(row, categoryId) {
             const previous = row.category;
+            const previousSuggestion = row.suggested;
             row.category = categoryId || null;
             row.categorySource = categoryId ? 'manual' : null;
+            row.suggested = null;
             this.notice = '';
 
             const { ok, data } = await this.request('PUT', urls.category.replace('__ID__', row.id), { category: categoryId || null });
 
             if (!ok) {
                 row.category = previous;
+                row.suggested = previousSuggestion;
                 this.notice = data?.errors?.category?.[0] ?? data?.message ?? text.failed;
 
                 return;
@@ -97,6 +113,43 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
         },
 
         /**
+         * Whether some uncategorised rows have no suggestion yet.
+         */
+        get canAskForSuggestions() {
+            return this.rows.some((row) => !row.category && !row.suggested);
+        },
+
+        /**
+         * Ask the AI to suggest categories for the uncategorised rows. It takes
+         * a few seconds, so the button shows it's working.
+         */
+        async suggest() {
+            this.suggesting = true;
+            const { ok, data } = await this.request('POST', urls.suggest);
+
+            if (ok) {
+                const count = data?.data?.suggested ?? 0;
+                this.reload(count > 0 ? choose(text.suggested, count) : text.noSuggestions);
+            } else {
+                this.suggesting = false;
+                this.notice = data?.message ?? text.failed;
+            }
+        },
+
+        /**
+         * File every row with a suggestion under its suggested category.
+         */
+        async acceptSuggestions() {
+            const { ok, data } = await this.request('POST', urls.acceptSuggestions);
+
+            if (ok) {
+                this.reload(choose(text.accepted, data?.data?.categorised ?? 0));
+            } else {
+                this.notice = data?.message ?? text.failed;
+            }
+        },
+
+        /**
          * Remember a rule for rows like the one just categorised, and file them.
          */
         async applySimilar() {
@@ -104,7 +157,7 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
             const { ok, data } = await this.request('POST', urls.rules, { phrase, direction, category });
 
             if (ok) {
-                this.reload(text.ruleSaved.replace(':count', data?.meta?.applied ?? 0));
+                this.reload(choose(text.ruleSaved, data?.meta?.applied ?? 0));
             } else {
                 this.notice = data?.message ?? text.failed;
                 this.similar = null;
@@ -150,7 +203,7 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
             const { ok, data } = await this.request('POST', urls.categorise, { transactions: this.selected, category: this.bulkCategory });
 
             if (ok) {
-                this.reload(text.categorised.replace(':count', data?.data?.categorised ?? this.selected.length).replace(':category', this.categoryName(this.bulkCategory)));
+                this.reload(choose(text.categorised, data?.data?.categorised ?? this.selected.length).replace(':category', this.categoryName(this.bulkCategory)));
             } else {
                 this.notice = data?.errors?.category?.[0] ?? data?.errors?.transactions?.[0] ?? data?.message ?? text.failed;
             }

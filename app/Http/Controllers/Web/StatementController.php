@@ -7,8 +7,10 @@ use App\Enums\UploadType;
 use App\Http\Controllers\Controller;
 use App\Models\BankAccount;
 use App\Models\Business;
+use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\Upload;
+use App\Services\Categories\CategorySuggester;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -46,12 +48,12 @@ class StatementController extends Controller
     /**
      * Show one statement: how reading went, the balance check and its rows.
      */
-    public function show(Request $request, Business $business, Upload $upload): View
+    public function show(Request $request, Business $business, Upload $upload, CategorySuggester $suggester): View
     {
         $upload->load(['bankAccount' => fn ($query) => $query->withTrashed()->with('bank'), 'uploader']);
 
         $transactions = $upload->wasRead()
-            ? $upload->transactions()->with('category')->orderBy('transacted_on')->orderBy('id')->paginate(250)
+            ? $upload->transactions()->with(['category', 'suggestedCategory'])->orderBy('transacted_on')->orderBy('id')->paginate(250)
             : null;
 
         return view('businesses.statement', [
@@ -62,6 +64,7 @@ class StatementController extends Controller
             'categories' => $business->categories()->active()->orderBy('name')->get(),
             'categorised' => $upload->transactions()->whereNotNull('category_id')->count(),
             'canEdit' => $business->hasActiveSubscription(),
+            'canSuggest' => $suggester->enabled(),
             'canDelete' => $request->user()->can('deleteStatements', $business),
         ]);
     }
@@ -98,10 +101,24 @@ class StatementController extends Controller
             'category' => $transaction->category?->isArchived() === false ? $transaction->category->ulid : null,
             'archivedCategory' => $transaction->category?->isArchived() === true ? $transaction->category->name : null,
             'categorySource' => $transaction->category_source?->value,
+            'suggested' => $this->suggestion($transaction)?->ulid,
             'corrected' => $transaction->corrected_at !== null,
             'added' => $transaction->source === TransactionSource::Manual,
             'flagged' => $transaction->balance_after_kobo !== null
                 && isset($flagged[$transaction->transacted_on->toDateString().'|'.$transaction->balance_after_kobo]),
         ])->all());
+    }
+
+    /**
+     * The AI's suggestion for a row, while it still has no category and the
+     * suggestion is one it could be filed under.
+     */
+    private function suggestion(Transaction $transaction): ?Category
+    {
+        $suggested = $transaction->suggestedCategory;
+
+        return $transaction->category_id === null && $suggested !== null && ! $suggested->isArchived() && $suggested->fits($transaction->direction)
+            ? $suggested
+            : null;
     }
 }

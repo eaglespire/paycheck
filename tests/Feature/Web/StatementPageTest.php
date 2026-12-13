@@ -131,6 +131,24 @@ describe('one statement', function () {
             ->assertSee(route('businesses.categories', $this->business), escape: false);
     });
 
+    it('shows the AI’s suggestions that still fit, and the button to ask for more', function () {
+        app(SeedDefaultCategories::class)->handle($this->business);
+        $upload = ($this->readStatement)();
+        $sales = $this->business->categories()->where('name', 'Sales')->sole();
+        $upload->transactions()->update(['suggested_category_id' => $sales->id]);
+
+        $this->actingAs($this->owner)
+            ->get(route('businesses.statements.show', [$this->business, $upload]))
+            ->assertViewHas('rows', fn (array $rows): bool => array_column($rows, 'suggested') === [$sales->ulid, null])
+            ->assertSee('Suggest categories');
+
+        $this->categorySuggester->switchedOn = false;
+
+        $this->actingAs($this->owner)
+            ->get(route('businesses.statements.show', [$this->business, $upload]))
+            ->assertDontSee('Suggest categories');
+    });
+
     it('hides correcting on a read-only business', function () {
         $upload = ($this->readStatement)();
         $this->business->subscription->update(['status' => 'expired']);

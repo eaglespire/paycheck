@@ -8,7 +8,8 @@ use App\Models\Transaction;
 
 /**
  * File rows under a category a person chose, or take them out of their
- * category. The caller checks the category fits each row's direction.
+ * category. Any suggestion is dropped either way. The caller checks the
+ * category fits each row's direction.
  */
 class SetCategory
 {
@@ -31,6 +32,7 @@ class SetCategory
         return Transaction::query()->whereIn('id', $ids)->update([
             'category_id' => $category?->id,
             'category_source' => $category === null ? null : CategorySource::Manual->value,
+            'suggested_category_id' => null,
         ]);
     }
 }

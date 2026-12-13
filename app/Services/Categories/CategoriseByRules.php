@@ -53,7 +53,7 @@ class CategoriseByRules
 
             $categorised += Transaction::query()
                 ->whereIn('id', $ids)
-                ->update(['category_id' => (int) $categoryId, 'category_source' => $source]);
+                ->update(['category_id' => (int) $categoryId, 'category_source' => $source, 'suggested_category_id' => null]);
         }
 
         return $categorised;

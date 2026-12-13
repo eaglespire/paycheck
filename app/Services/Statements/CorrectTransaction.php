@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  *
  * The row is marked as corrected and the old and new values go into the
  * activity log. If money in becomes money out (or the other way), a
- * category that no longer fits is taken off.
+ * category that no longer fits is taken off, and a new description or
+ * direction drops the AI's suggestion, which was made for the old one.
  */
 class CorrectTransaction
 {
@@ -63,6 +64,10 @@ class CorrectTransaction
             if ($category !== null && ! $category->fits($transaction->direction)) {
                 $transaction->category_id = null;
                 $transaction->category_source = null;
+            }
+
+            if (isset($changes['narration']) || isset($changes['direction'])) {
+                $transaction->suggested_category_id = null;
             }
 
             $transaction->forceFill(['corrected_at' => now()])->save();

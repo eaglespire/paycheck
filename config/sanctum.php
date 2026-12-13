@@ -22,13 +22,17 @@ return [
     | authentication cookies. Typically, these should include your local
     | and production domains which access your API via a frontend SPA.
     |
+    | The site's own pages always count, on whichever address they're served
+    | from (paycheck.test, or a tunnel while APP_URL points at the other one):
+    | Sanctum only matches a request whose Origin or Referer is that same host.
+    |
     */
 
     'stateful' => explode(',', is_string($statefulDomains) ? $statefulDomains : sprintf(
-        '%s%s',
+        '%s%s%s',
         'localhost,localhost:3000,127.0.0.1,127.0.0.1:8000,::1',
         Sanctum::currentApplicationUrlWithPort(),
-        // Sanctum::currentRequestHost(),
+        Sanctum::currentRequestHost(),
     )),
 
     /*

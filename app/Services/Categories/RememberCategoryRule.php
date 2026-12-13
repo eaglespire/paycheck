@@ -44,6 +44,7 @@ class RememberCategoryRule
             $applied = $rows->isEmpty() ? 0 : Transaction::query()->whereIn('id', $rows->modelKeys())->update([
                 'category_id' => $category->id,
                 'category_source' => CategorySource::Rule->value,
+                'suggested_category_id' => null,
             ]);
 
             $this->recordActivity->handle(AuditEvent::CategoryRuleAdded, $business, $rule, [

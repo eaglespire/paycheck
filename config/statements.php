@@ -56,4 +56,34 @@ return [
         'max_tokens' => 64_000,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Suggesting categories with AI
+    |--------------------------------------------------------------------------
+    |
+    | After a statement is read and the rules have run, the rows still
+    | uncategorised are sent to OpenAI (description, money in or out and
+    | amount only) for a suggested category. Suggestions are shown until a
+    | person confirms them. Off when there's no OpenAI key, or with
+    | STATEMENTS_AI_SUGGESTIONS=false.
+    |
+    */
+
+    'suggestions' => [
+        'enabled' => env('STATEMENTS_AI_SUGGESTIONS', true),
+
+        'model' => env('STATEMENTS_SUGGESTIONS_MODEL', 'gpt-6-luna'),
+
+        'effort' => env('STATEMENTS_SUGGESTIONS_EFFORT', 'low'),
+
+        // Seconds to wait. A person may be waiting on the page.
+        'timeout' => 60,
+
+        // Most different descriptions sent in one request; more are sent in batches.
+        'batch_size' => 200,
+
+        // The most the model may write per batch, thinking included.
+        'max_tokens' => 16_000,
+    ],
+
 ];

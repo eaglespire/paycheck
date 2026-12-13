@@ -32,13 +32,18 @@
             'update' => route('api.v1.businesses.transactions.update', [$business, '__ID__']),
             'destroy' => route('api.v1.businesses.transactions.destroy', [$business, '__ID__']),
             'store' => route('api.v1.businesses.statements.transactions.store', [$business, $statement]),
+            'suggest' => route('api.v1.businesses.statements.suggestions.store', [$business, $statement]),
+            'acceptSuggestions' => route('api.v1.businesses.statements.suggestions.accept', [$business, $statement]),
         ],
         'text' => [
-            'ruleSaved' => __('Done. :count more rows filed, and new rows like these will be filed for you.'),
-            'categorised' => __(':count rows filed under :category.'),
+            'ruleSaved' => __('Done. 1 more row filed, and new rows like it will be filed for you.|Done. :count more rows filed, and new rows like these will be filed for you.'),
+            'categorised' => __('1 row filed under :category.|:count rows filed under :category.'),
             'corrected' => __('Row corrected. The balances were checked again.'),
             'added' => __('Row added. The balances were checked again.'),
             'deleted' => __('Row deleted. The balances were checked again.'),
+            'suggested' => __('Suggested a category for 1 row. Check it, then accept it if it’s right.|Suggested a category for :count rows. Check them, then accept the ones that are right.'),
+            'noSuggestions' => __('No suggestions this time. None of the rows clearly fit a category.'),
+            'accepted' => __('1 row filed under its suggested category.|:count rows filed under their suggested categories.'),
             'failed' => __('Something went wrong. Please try again.'),
             'offline' => __('We could not reach the server. Check your connection and try again.'),
         ],
@@ -183,10 +188,23 @@
                             @endif
                         </div>
                         @if ($canEdit)
-                            <button type="button" @click="edit()" class="{{ $secondaryButton }} h-9!">
-                                <x-icon name="plus" class="size-4" />
-                                {{ __('Add a missing row') }}
-                            </button>
+                            <div class="flex flex-wrap items-center gap-2">
+                                @if ($canSuggest && $transactions->isNotEmpty())
+                                    <button type="button" x-cloak x-show="count('suggested') > 0" @click="acceptSuggestions()" :disabled="busy" class="{{ $secondaryButton }} h-9!">
+                                        <x-icon name="check" class="size-4 text-violet-600" />
+                                        <span x-text="count('suggested') === 1 ? @js(__('Accept 1 suggestion')) : @js(__('Accept :count suggestions')).replace(':count', count('suggested'))"></span>
+                                    </button>
+                                    <button type="button" x-cloak x-show="canAskForSuggestions" @click="suggest()" :disabled="busy" class="{{ $secondaryButton }} h-9!">
+                                        <svg x-show="suggesting" class="size-4 animate-spin text-violet-600" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".2" stroke-width="2.5" /><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" /></svg>
+                                        <x-icon name="sparkles" x-show="! suggesting" class="size-4 text-violet-600" />
+                                        <span x-text="suggesting ? @js(__('Suggesting…')) : @js(__('Suggest categories'))"></span>
+                                    </button>
+                                @endif
+                                <button type="button" @click="edit()" class="{{ $secondaryButton }} h-9!">
+                                    <x-icon name="plus" class="size-4" />
+                                    {{ __('Add a missing row') }}
+                                </button>
+                            </div>
                         @endif
                     </div>
 
@@ -195,14 +213,14 @@
                     @else
                         {{-- Filters --}}
                         <div class="flex gap-1 overflow-x-auto border-y border-gray-100 bg-gray-50/60 px-4 py-2" role="tablist" aria-label="{{ __('Show') }}">
-                            @foreach (['all' => __('All'), 'uncategorised' => __('Not categorised'), 'flagged' => __('Don’t add up'), 'in' => __('Money in'), 'out' => __('Money out')] as $filter => $label)
+                            @foreach (['all' => __('All'), 'uncategorised' => __('Not categorised'), 'suggested' => __('Suggested'), 'flagged' => __('Don’t add up'), 'in' => __('Money in'), 'out' => __('Money out')] as $filter => $label)
                                 <button
                                     type="button"
                                     role="tab"
                                     @click="filter = @js($filter); selected = []"
                                     :aria-selected="filter === @js($filter)"
                                     :class="filter === @js($filter) ? 'bg-white text-gray-950 shadow-xs ring-1 ring-gray-200' : 'text-gray-600 hover:text-gray-950'"
-                                    @if ($filter === 'flagged') x-show="count('flagged') > 0" @endif
+                                    @if (in_array($filter, ['flagged', 'suggested'], true)) x-show="count(@js($filter)) > 0" @endif
                                     class="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap transition"
                                 >
                                     {{ $label }}
@@ -278,6 +296,23 @@
                                                         class="rounded-md bg-sky-50 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-600/15"
                                                     >{{ __('auto') }}</span>
                                                 </div>
+                                                <button
+                                                    type="button"
+                                                    x-show="! row.category && row.suggested"
+                                                    @click="setCategory(row, row.suggested)"
+                                                    @disabled(! $canEdit)
+                                                    title="{{ __('Suggested by AI. Click to accept it.') }}"
+                                                    class="mt-1.5 inline-flex max-w-64 items-center gap-1 rounded-md bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-800 ring-1 ring-violet-600/20 transition enabled:hover:bg-violet-100 disabled:cursor-default"
+                                                >
+                                                    <x-icon name="sparkles" class="size-3.5 shrink-0 text-violet-500" />
+                                                    <span class="truncate" x-text="categoryName(row.suggested)"></span>
+                                                    @if ($canEdit)
+                                                        <span class="ml-0.5 flex shrink-0 items-center gap-0.5 border-l border-violet-600/20 pl-1.5 font-semibold text-violet-700">
+                                                            <x-icon name="check" class="size-3.5" />
+                                                            {{ __('Accept') }}
+                                                        </span>
+                                                    @endif
+                                                </button>
                                             </td>
                                             <td class="px-3 py-3 text-right whitespace-nowrap font-medium text-brand-700 tabular-nums" x-text="row.direction === 'credit' ? row.amountLabel : ''"></td>
                                             <td class="px-3 py-3 text-right whitespace-nowrap text-gray-950 tabular-nums" x-text="row.direction === 'debit' ? row.amountLabel : ''"></td>
@@ -317,7 +352,7 @@
                 <p class="flex items-start gap-2 text-xs text-gray-500">
                     <x-icon name="information-circle" class="size-4! text-gray-400" />
                     <span>
-                        {{ __('Rows marked “auto” were filed by a rule; change the category if it’s wrong. Spotted a misread amount or date? Use the pencil to correct it, and the balances are checked again.') }}
+                        {{ __('Rows marked “auto” were filed by a rule; change the category if it’s wrong. Purple suggestions come from AI and don’t count until you accept them. Spotted a misread amount or date? Use the pencil to correct it, and the balances are checked again.') }}
                         <a href="{{ route('businesses.categories', $business) }}" class="font-medium text-brand-700 hover:text-brand-800">{{ __('Categories and rules') }}</a>
                     </span>
                 </p>

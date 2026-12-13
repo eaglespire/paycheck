@@ -28,6 +28,7 @@ use Illuminate\Support\Number;
  * @property int|null $upload_id
  * @property int|null $category_id
  * @property CategorySource|null $category_source
+ * @property int|null $suggested_category_id
  * @property TransactionDirection $direction
  * @property int $amount_kobo
  * @property int|null $balance_after_kobo
@@ -46,6 +47,7 @@ use Illuminate\Support\Number;
  * @property-read BankAccount $bankAccount
  * @property-read Upload|null $upload
  * @property-read Category|null $category
+ * @property-read Category|null $suggestedCategory
  */
 #[Fillable([
     'bank_account_id', 'upload_id', 'category_id', 'category_source', 'direction', 'amount_kobo', 'balance_after_kobo',
@@ -168,5 +170,15 @@ class Transaction extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * Get the category the AI suggested, until someone confirms one.
+     *
+     * @return BelongsTo<Category, $this>
+     */
+    public function suggestedCategory(): BelongsTo
+    {
+        return $this->belongsTo(Category::class, 'suggested_category_id');
     }
 }

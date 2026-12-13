@@ -3,10 +3,7 @@
 namespace App\Services\Statements;
 
 use App\Exceptions\StatementUnreadable;
-use Illuminate\Http\Client\RequestException;
-use Illuminate\Support\Facades\Http;
-use RuntimeException;
-use Throwable;
+use App\Integrations\OpenAi\OpenAiClient;
 
 /**
  * Reads bank statements with OpenAI's Responses API.
@@ -18,7 +15,7 @@ use Throwable;
  */
 class OpenAiStatementReader implements StatementReader
 {
-    private const string Endpoint = 'https://api.openai.com/v1/responses';
+    public function __construct(private OpenAiClient $client = new OpenAiClient) {}
 
     /**
      * Read a statement.
@@ -26,7 +23,26 @@ class OpenAiStatementReader implements StatementReader
     public function read(string $pdf): StatementReading
     {
         $model = config()->string('statements.reader.openai.model');
-        $reply = $this->ask($pdf, $model);
+
+        $reply = $this->client->respond([
+            'model' => $model,
+            'instructions' => ReadingInstructions::text(),
+            'input' => [[
+                'role' => 'user',
+                'content' => [
+                    ['type' => 'input_file', 'filename' => 'statement.pdf', 'file_data' => 'data:application/pdf;base64,'.base64_encode($pdf)],
+                    ['type' => 'input_text', 'text' => 'Read this bank statement.'],
+                ],
+            ]],
+            'text' => ['format' => [
+                'type' => 'json_schema',
+                'name' => 'bank_statement',
+                'strict' => true,
+                'schema' => ReadingInstructions::schema(),
+            ]],
+            'reasoning' => ['effort' => config()->string('statements.reader.effort')],
+            'max_output_tokens' => config()->integer('statements.reader.max_tokens'),
+        ], config()->integer('statements.reader.openai.timeout'), 'statements can’t be read');
 
         if (data_get($reply, 'status') === 'incomplete') {
             throw data_get($reply, 'incomplete_details.reason') === 'content_filter'
@@ -34,18 +50,12 @@ class OpenAiStatementReader implements StatementReader
                 : StatementUnreadable::tooLong();
         }
 
-        $text = '';
-        foreach ($this->replyParts($reply) as $part) {
-            if ($part['type'] === 'refusal') {
-                throw StatementUnreadable::declined();
-            }
-
-            if ($part['type'] === 'output_text' && is_string($part['text'] ?? null)) {
-                $text .= $part['text'];
-            }
+        $output = OpenAiClient::output($reply);
+        if ($output['refused']) {
+            throw StatementUnreadable::declined();
         }
 
-        $data = json_decode($text, true);
+        $data = json_decode($output['text'], true);
         if (! is_array($data)) {
             throw StatementUnreadable::unclear();
         }
@@ -59,78 +69,5 @@ class OpenAiStatementReader implements StatementReader
             (int) data_get($reply, 'usage.input_tokens', 0),
             (int) data_get($reply, 'usage.output_tokens', 0),
         );
-    }
-
-    /**
-     * Send the statement to OpenAI and wait for the whole reply.
-     *
-     * @return array<string, mixed>
-     */
-    private function ask(string $pdf, string $model): array
-    {
-        $apiKey = config('services.openai.api_key');
-        if (! is_string($apiKey) || $apiKey === '') {
-            throw new RuntimeException('OPENAI_API_KEY is not set, so statements can’t be read.');
-        }
-
-        $reply = Http::withToken($apiKey)
-            ->acceptJson()
-            ->connectTimeout(15)
-            ->timeout(config()->integer('statements.reader.openai.timeout'))
-            ->retry(3, 2_000, fn (Throwable $exception): bool => $exception instanceof RequestException
-                && ($exception->response->status() === 429 || $exception->response->serverError()))
-            ->post(self::Endpoint, [
-                'model' => $model,
-                'instructions' => ReadingInstructions::text(),
-                'input' => [[
-                    'role' => 'user',
-                    'content' => [
-                        ['type' => 'input_file', 'filename' => 'statement.pdf', 'file_data' => 'data:application/pdf;base64,'.base64_encode($pdf)],
-                        ['type' => 'input_text', 'text' => 'Read this bank statement.'],
-                    ],
-                ]],
-                'text' => ['format' => [
-                    'type' => 'json_schema',
-                    'name' => 'bank_statement',
-                    'strict' => true,
-                    'schema' => ReadingInstructions::schema(),
-                ]],
-                'reasoning' => ['effort' => config()->string('statements.reader.effort')],
-                'max_output_tokens' => config()->integer('statements.reader.max_tokens'),
-                'store' => false,
-            ])
-            ->json();
-
-        if (! is_array($reply)) {
-            throw new RuntimeException('The statement reader returned an unexpected reply.');
-        }
-
-        /** @var array<string, mixed> $reply */
-        return $reply;
-    }
-
-    /**
-     * The content parts of the reply's messages, skipping reasoning items.
-     *
-     * @param  array<string, mixed>  $reply
-     * @return list<array{type: string, text?: mixed}>
-     */
-    private function replyParts(array $reply): array
-    {
-        $parts = [];
-
-        foreach ((array) ($reply['output'] ?? []) as $item) {
-            if (! is_array($item) || ($item['type'] ?? null) !== 'message') {
-                continue;
-            }
-
-            foreach ((array) ($item['content'] ?? []) as $part) {
-                if (is_array($part) && is_string($part['type'] ?? null)) {
-                    $parts[] = $part;
-                }
-            }
-        }
-
-        return $parts;
     }
 }

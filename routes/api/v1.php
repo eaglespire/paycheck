@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\MemberController;
 use App\Http\Controllers\Api\V1\PlanController;
 use App\Http\Controllers\Api\V1\PracticeController;
 use App\Http\Controllers\Api\V1\StatementController;
+use App\Http\Controllers\Api\V1\StatementSuggestionController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\TransactionController;
 use Illuminate\Support\Facades\Route;
@@ -115,6 +116,12 @@ Route::middleware('auth:sanctum')->group(function () {
                 Route::post('statements/{upload}/transactions', [TransactionController::class, 'store'])
                     ->middleware('subscribed')
                     ->name('statements.transactions.store');
+                Route::post('statements/{upload}/suggestions', [StatementSuggestionController::class, 'store'])
+                    ->middleware(['subscribed', 'throttle:category-suggestions'])
+                    ->name('statements.suggestions.store');
+                Route::post('statements/{upload}/suggestions/accept', [StatementSuggestionController::class, 'accept'])
+                    ->middleware('subscribed')
+                    ->name('statements.suggestions.accept');
 
                 Route::middleware('subscribed')->group(function () {
                     Route::post('transactions/category', [TransactionController::class, 'categorise'])->name('transactions.categorise');

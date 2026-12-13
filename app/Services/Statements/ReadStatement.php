@@ -11,8 +11,10 @@ use App\Models\Transaction;
 use App\Models\Upload;
 use App\Services\Activity\RecordActivity;
 use App\Services\Categories\CategoriseByRules;
+use App\Services\Categories\SuggestCategories;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * Read an uploaded statement and save its rows as transactions.
@@ -23,7 +25,10 @@ use Illuminate\Support\Facades\Storage;
  * statement are skipped, but only when the running balance matches too,
  * because two genuine payments can share a date, amount and reference.
  *
- * The business's rules then categorise what they can.
+ * The business's rules then categorise what they can, and the AI suggests
+ * a category for the rest. The suggestions are asked for outside the
+ * database transaction and before the statement is marked read; if the AI
+ * can't be reached, the rows are simply left without suggestions.
  *
  * Safe to run twice: a second run replaces the rows the first one saved.
  */
@@ -32,6 +37,7 @@ class ReadStatement
     public function __construct(
         private StatementReader $reader,
         private CategoriseByRules $categoriseByRules,
+        private SuggestCategories $suggestCategories,
         private RecordActivity $recordActivity,
     ) {}
 
@@ -77,7 +83,7 @@ class ReadStatement
         $check = BalanceCheck::of($reading);
         $accountMatches = $this->accountNumberMatches($reading->accountNumber, $bankAccount->account_number);
 
-        DB::transaction(function () use ($upload, $reading, $bankAccount, $check, $accountMatches): void {
+        $saved = DB::transaction(function () use ($upload, $reading, $bankAccount): int {
             $upload->transactions()->withTrashed()->forceDelete();
 
             $alreadySaved = $this->savedFingerprints($upload, $bankAccount, $reading);
@@ -108,6 +114,16 @@ class ReadStatement
 
             $this->categoriseByRules->handle($upload->business, $upload->transactions()->get());
 
+            return $saved;
+        });
+
+        try {
+            $this->suggestCategories->handle($upload->business, $upload->transactions()->get());
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+
+        DB::transaction(function () use ($upload, $reading, $bankAccount, $check, $accountMatches, $saved): void {
             $upload->forceFill([
                 'status' => $check->passed() && $accountMatches !== false ? UploadStatus::Completed : UploadStatus::NeedsReview,
                 'processed_at' => now(),

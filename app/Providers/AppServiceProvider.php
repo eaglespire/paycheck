@@ -10,6 +10,9 @@ use App\Models\CategoryRule;
 use App\Models\Transaction;
 use App\Models\Upload;
 use App\Models\User;
+use App\Services\Categories\CategorySuggester;
+use App\Services\Categories\NoCategorySuggester;
+use App\Services\Categories\OpenAiCategorySuggester;
 use App\Services\Statements\AnthropicStatementReader;
 use App\Services\Statements\OpenAiStatementReader;
 use App\Services\Statements\StatementReader;
@@ -38,6 +41,10 @@ class AppServiceProvider extends ServiceProvider
             'anthropic' => new AnthropicStatementReader,
             default => throw new InvalidArgumentException('STATEMENTS_AI_DRIVER must be openai or anthropic.'),
         });
+
+        $this->app->bind(CategorySuggester::class, fn (): CategorySuggester => config('statements.reader.driver') === 'openai'
+            ? new OpenAiCategorySuggester
+            : new NoCategorySuggester);
     }
 
     /**
@@ -62,6 +69,9 @@ class AppServiceProvider extends ServiceProvider
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('billing', fn (Request $request): Limit => Limit::perMinute(10)
+            ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        RateLimiter::for('category-suggestions', fn (Request $request): Limit => Limit::perMinute(3)
             ->by((string) ($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('bank-account-name-checks', fn (Request $request): Limit => Limit::perMinute(config()->integer('banks.name_checks.per_minute'))

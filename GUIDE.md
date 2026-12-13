@@ -46,7 +46,7 @@ Mail goes out over the SMTP settings in `.env`. Point them at a test inbox such 
 
 ### A public URL
 
-Paystack can't reach `paycheck.test`. To receive webhooks locally, expose the site with a tunnel (`herd share`, or ngrok) and set `APP_URL` to that address while testing. Set it back afterwards, or links in emails will point at the tunnel.
+Paystack can't reach `paycheck.test`. To receive webhooks locally, expose the site with a tunnel (`herd share`, or ngrok) and set `APP_URL` to that address while testing. Set it back afterwards, or links in emails will point at the tunnel. The pages keep working on both addresses either way: the API accepts the login session from whichever address the page was served on (`config/sanctum.php`).
 
 The app trusts the tunnel's `X-Forwarded-*` headers only when the request comes from this machine (`127.0.0.1`), which is where the tunnel runs. That's what lets signed links, such as email verification, work through `https://…ngrok-free.dev`. Open emailed links on the tunnel address, not on `paycheck.test`, because a link only works on the address it was made for.
 
@@ -102,6 +102,7 @@ StatementIQ sends each uploaded PDF to an AI to read the rows. `STATEMENTS_AI_DR
 - **Every real reading costs money.** Prices per million tokens (in / out): `gpt-6.3-astra` $8 / $40, `gpt-6-luna` $0.10 / $0.50, `claude-opus-5-5` $4 / $20, `claude-haiku-5-5` $0.10 / $0.50. A short statement on a flagship model is roughly $0.20–0.30; on the small models, a cent or less. Tests never call either provider: they use a fake reader (`tests/Fakes/FakeStatementReader.php`) or faked HTTP replies.
 - **Choosing the model:** set `STATEMENTS_OPENAI_MODEL` (or `STATEMENTS_ANTHROPIC_MODEL`) in `.env`. Each upload records the model it was read with and the tokens it used (`uploads.ai_model`, `ai_input_tokens`, `ai_output_tokens`). The default is `gpt-6-luna`: in a trial on three real statements (Zenith and FirstBank, 1–2 pages each) it passed the balance check on all of them, with every date, amount and balance identical to the flagship `gpt-6.3-astra`, for about $0.001–0.002 a statement. Still to try before going live: long statements (10+ pages), scans, and other banks (GTBank, Access, UBA, Moniepoint, OPay). If a bank's statements fail the check on `gpt-6-luna`, compare them on `gpt-6.3-astra`.
 - OpenAI is asked not to keep the request (`store: false`).
+- **Category suggestions** also use OpenAI (`app/Services/Categories/OpenAiCategorySuggester.php`). Only each uncategorised row's description, money in or out, and amount are sent, with the business's category names: no dates, balances, account numbers or business name. Rows with the same description are sent once, in batches of 200. The answer can only be one of those names or "not sure". Cost is well under a cent a statement on `gpt-6-luna` (`STATEMENTS_SUGGESTIONS_MODEL`). They're off with `STATEMENTS_AI_SUGGESTIONS=false`, without an `OPENAI_API_KEY`, or when `STATEMENTS_AI_DRIVER=anthropic`. Tests use a fake (`tests/Fakes/FakeCategorySuggester.php`).
 - Real sample statements used for testing stay **outside the repo**. Never commit a real statement.
 
 ---
@@ -197,7 +198,8 @@ StatementIQ, step 1 of 3: upload a bank statement PDF and get its rows as record
 - **Rows like this one:** after you categorise a row, if other rows share its words (e.g. "NIP TRF FROM CHIOMA OKEKE"), a card offers to file them too. Saying yes saves a **rule**, so rows with those words are filed for you on future statements and marked **auto**. Rows someone filed by hand are never changed by a rule.
 - **Built-in rules** file obvious bank lines (SMS alert fees, stamp duty, maintenance fees, EMTL, airtime, electricity, reversals) as each statement is read. They're in `app/Services/Categories/BuiltInRules.php`, and skip any category that's been archived.
 - **Correcting rows:** the pencil on a row corrects its date, description, amount, direction, balance or reference; you can also delete a row or add a missing one. The balance check runs again after every change, so a statement can move from **Needs a look** to **Balances add up**. Corrected rows are marked, and every change goes into the activity log with the old and new values. Rows can't be changed while a statement is still being read.
-- Not built yet: AI category suggestions (step 2b), Excel export and the turnover tracker (step 3), password-protected PDFs, CSV statements, bulk upload for firms.
+- **AI suggestions (step 2b):** after the rules run, the rows still uncategorised get a suggested category from AI, shown as a purple chip under the picker. **Accept** files the row (and offers "rows like this" as usual); **Accept N suggestions** files them all; a **Suggested** filter lists them. Suggestions never count toward turnover until accepted, and they're dropped when a row gets a category or its description or direction is corrected. **Suggest categories** asks again (for older statements, or after editing categories); it takes a few seconds and is limited to 3 times a minute. If the AI can't be reached, reading still finishes without suggestions.
+- Not built yet: Excel export and the turnover tracker (step 3), password-protected PDFs, CSV statements, bulk upload for firms.
 
 To try it: put an `OPENAI_API_KEY` in `.env` (or set `STATEMENTS_AI_DRIVER=anthropic` and add an `ANTHROPIC_API_KEY`), keep the queue running (`composer run dev`), add a naira bank account, then open **Statements** in the sidebar and upload a PDF statement.
 
@@ -248,7 +250,7 @@ Prices, limits and tax rules live in `config/`, not in the code.
 | `config/billing.php` | Trial length (14 days), reminder timing (3 days before), grace period (7 days), VAT switch (off, 7.5%) |
 | `config/tax.php` | Small-company thresholds: ₦100m turnover, ₦250m fixed assets |
 | `config/banks.php` | Our overrides for banks (short names, logos, popular banks), plus name-check limits |
-| `config/statements.php` | Largest upload (10 MB), and which AI reads statements: provider, model, effort, output limit and timeouts |
+| `config/statements.php` | Largest upload (10 MB); which AI reads statements (provider, model, effort, output limit, timeouts); and category suggestions (on/off, model, batch size) |
 | `config/businesses.php` | Invitation expiry (7 days), sending limit (30 an hour), and accounting-firm request expiry (`link_requests.expire_after_days`, 7 days) |
 | `config/audit.php` | When IP and browser details are cleared (12 months) |
 | `config/app.php` | `display_timezone`: the timezone people see (Africa/Lagos) |
@@ -280,6 +282,7 @@ The pages use the same API that the mobile app and outside developers will use.
 | Statements | `GET/POST statements` (upload as multipart: `bank_account`, `file`), `GET statements/{statement}`, `GET statements/{statement}/transactions`, `DELETE statements/{statement}` (owner). A new upload starts as `pending`; check it until it's `completed`, `needs_review` or `failed`. |
 | Rows | `POST statements/{statement}/transactions` (add a missing row: `date`, `narration`, `direction`, `amount`, optional `balance`, `reference`), `PATCH transactions/{transaction}` (correct any of those), `DELETE transactions/{transaction}`. Each re-runs the balance check. `PUT transactions/{transaction}/category` (`category` or null) may return `meta.similar` (`phrase`, `direction`, `count`); `POST transactions/category` (`transactions`, up to 500, and `category`) files several. |
 | Categories | `GET/POST categories` (`name`, `kind`), `PATCH categories/{category}` (`name` and/or `archived`), `DELETE categories/{category}` (409 if rows use it) |
+| Suggestions | `POST statements/{statement}/suggestions` (asks the AI now, returns `suggested`; 503 if it's unreachable or switched off; 3 a minute), `POST statements/{statement}/suggestions/accept` (returns `categorised`). Rows show the AI's pick as `suggested_category`. |
 | Rules | `GET/POST category-rules` (`phrase`, `direction`, `category`; returns `meta.applied`, the rows filed now), `DELETE category-rules/{rule}` |
 | Activity | `GET activity` |
 | Billing | `GET subscription`, `GET subscription/payments`, `POST subscription/checkout`, `/plan`, `/cancel`, `/resume`, `/card-link` |
@@ -311,7 +314,7 @@ Run one file with `php artisan test --compact tests/Feature/Services/Billing/Che
 - [ ] Tell the app which proxy sits in front of it: add the load balancer's addresses to `trustProxies` in `bootstrap/app.php` (Laravel Cloud: `'*'`). Otherwise email verification and other signed links fail with "Invalid signature", and visitor IPs show as the proxy's.
 - [ ] Run a queue worker that stays up (e.g. Supervisor or Laravel Cloud workers). Give it a timeout of at least 600 seconds (reading a long statement can take minutes) and keep `DB_QUEUE_RETRY_AFTER` above that (the default is 660).
 - [ ] Put the chosen provider's key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) into the server's environment variables, and set `STATEMENTS_AI_DRIVER` and the model to the ones chosen from real statements.
-- [ ] Say in the privacy policy that uploaded statements are sent to that AI provider to be read (Nigeria Data Protection Act). Check its data-retention terms for the account.
+- [ ] Say in the privacy policy that uploaded statements are sent to that AI provider to be read, and row descriptions and amounts to OpenAI for category suggestions (Nigeria Data Protection Act). Check its data-retention terms for the account.
 - [ ] Add the scheduler cron entry (section 3).
 - [ ] Set up real email sending and the "from" address.
 - [ ] Do one real test-mode payment, renewal and cancellation end to end. The webhook payload shapes come from Paystack's spec and haven't been seen live yet.
