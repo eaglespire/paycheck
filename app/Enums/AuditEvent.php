@@ -35,6 +35,8 @@ enum AuditEvent: string
     case TransactionCorrected = 'transaction.corrected';
     case TransactionAdded = 'transaction.added';
     case TransactionDeleted = 'transaction.deleted';
+    case TransferMatched = 'transaction.transfer_matched';
+    case TransferUnmatched = 'transaction.transfer_unmatched';
 
     case CategoryAdded = 'category.added';
     case CategoryRenamed = 'category.renamed';
@@ -105,6 +107,8 @@ enum AuditEvent: string
             self::TransactionCorrected => __(':actor corrected a row from :date on a statement for :account', ['actor' => $actor, 'date' => $date('date'), 'account' => $value('account')]),
             self::TransactionAdded => __(':actor added a :amount row from :date to a statement for :account', ['actor' => $actor, 'amount' => $value('amount'), 'date' => $date('date'), 'account' => $value('account')]),
             self::TransactionDeleted => __(':actor deleted a :amount row from :date on a statement for :account', ['actor' => $actor, 'amount' => $value('amount'), 'date' => $date('date'), 'account' => $value('account')]),
+            self::TransferMatched => __(':actor confirmed that :amount from :from to :to on :date was money moved between own accounts', ['actor' => $actor, 'amount' => $value('amount'), 'from' => $value('from'), 'to' => $value('to'), 'date' => $date('date')]),
+            self::TransferUnmatched => __(':actor said :amount from :from to :to on :date wasn’t money moved between own accounts', ['actor' => $actor, 'amount' => $value('amount'), 'from' => $value('from'), 'to' => $value('to'), 'date' => $date('date')]),
 
             self::CategoryAdded => __(':actor added the category “:name”', ['actor' => $actor, 'name' => $value('name')]),
             self::CategoryRenamed => __(':actor renamed the category “:from” to “:to”', ['actor' => $actor, 'from' => $value('from'), 'to' => $value('to')]),
@@ -155,7 +159,8 @@ enum AuditEvent: string
             self::MemberJoined, self::MemberRoleChanged, self::MemberRemoved, self::MemberLeft => 'users',
             self::BankAccountAdded, self::BankAccountRestored, self::BankAccountRenamed, self::BankAccountRemoved => 'building-library',
             self::StatementUploaded, self::StatementRead, self::StatementReadFailed, self::StatementDeleted,
-            self::TransactionCorrected, self::TransactionAdded, self::TransactionDeleted => 'document-text',
+            self::TransactionCorrected, self::TransactionAdded, self::TransactionDeleted,
+            self::TransferMatched, self::TransferUnmatched => 'document-text',
             self::CategoryAdded, self::CategoryRenamed, self::CategoryArchived, self::CategoryRestored, self::CategoryDeleted,
             self::CategoryRuleAdded, self::CategoryRuleDeleted => 'tag',
             self::ClientAdded, self::ClientRemoved, self::PracticeLinked, self::PracticeRemoved,

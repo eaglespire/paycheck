@@ -86,4 +86,23 @@ return [
         'max_tokens' => 16_000,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Money moved between the business's own accounts
+    |--------------------------------------------------------------------------
+    |
+    | Money out of one account and the same amount into another are paired
+    | as a transfer between own accounts, so neither counts as income or
+    | spending. Days are working days (weekends skipped), measured between
+    | whichever of the transaction and value dates are closest, because
+    | some banks post weekend transfers on Monday. Within "sure_within" the
+    | closest match is paired; up to "within" only a match with no rival is.
+    |
+    */
+
+    'transfers' => [
+        'within_working_days' => 3,
+        'sure_within_working_days' => 1,
+    ],
+
 ];

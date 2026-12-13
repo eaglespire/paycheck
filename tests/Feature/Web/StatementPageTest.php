@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\BusinessRole;
+use App\Enums\TransactionDirection;
 use App\Enums\UploadStatus;
 use App\Models\Bank;
 use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\Subscription;
+use App\Models\Transaction;
 use App\Models\Upload;
 use App\Models\User;
 use App\Services\Categories\SeedDefaultCategories;
@@ -148,6 +150,34 @@ describe('one statement', function () {
         $this->actingAs($this->owner)
             ->get(route('businesses.statements.show', [$this->business, $upload]))
             ->assertDontSee('Suggest categories');
+    });
+
+    it('links a paired row to its other half, and offers the possible halves of the rest', function () {
+        app(SeedDefaultCategories::class)->handle($this->business);
+        BankAccount::factory()->for($this->business)->atBank($this->gtbank)->create(['account_number' => '0123456789']);
+        $savings = BankAccount::factory()->for($this->business)->create();
+        $kuda = BankAccount::factory()->for($this->business)->create();
+        $savingsUpload = Upload::factory()->for($this->business)->create(['bank_account_id' => $savings->id]);
+        $sent = Transaction::factory()->for($savings)->for($savingsUpload)->create(['direction' => TransactionDirection::Debit, 'amount_kobo' => 5_000_000, 'transacted_on' => '2026-11-03']);
+        $toSavings = Transaction::factory()->for($savings)->create(['direction' => TransactionDirection::Credit, 'amount_kobo' => 2_000_000, 'transacted_on' => '2026-11-10']);
+        $toKuda = Transaction::factory()->for($kuda)->create(['direction' => TransactionDirection::Credit, 'amount_kobo' => 2_000_000, 'transacted_on' => '2026-11-10']);
+
+        $upload = ($this->readStatement)();
+
+        $this->actingAs($this->owner)
+            ->get(route('businesses.statements.show', [$this->business, $upload]))
+            ->assertViewHas('transfersMatched', 1)
+            ->assertViewHas('rows', fn (array $rows): bool => array_column($rows, 'transfer') === [
+                ['account' => $savings->auditLabel(), 'dateLabel' => '3 Nov 2026', 'url' => route('businesses.statements.show', [$this->business, $savingsUpload]).'#row-'.$sent->ulid],
+                null,
+            ] && array_column($rows, 'possibleTransfers') === [
+                [],
+                [
+                    ['id' => $toSavings->ulid, 'account' => $savings->auditLabel(), 'dateLabel' => '10 Nov 2026'],
+                    ['id' => $toKuda->ulid, 'account' => $kuda->auditLabel(), 'dateLabel' => '10 Nov 2026'],
+                ],
+            ])
+            ->assertSee('1 transfer between your accounts');
     });
 
     it('hides correcting on a read-only business', function () {

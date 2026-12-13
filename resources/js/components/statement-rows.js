@@ -18,7 +18,8 @@ function choose(message, count) {
  * Alpine component for a statement's rows: categorising them one at a time
  * or in bulk, offering to remember a rule for rows like the one just
  * categorised, accepting or asking for the AI's suggested categories, and
- * correcting, adding or deleting rows. It also searches the rows, groups
+ * correcting, adding or deleting rows, and confirming or undoing transfers
+ * between the business's own accounts. It also searches the rows, groups
  * them by day, and totals money in and out by category.
  *
  * Categorising updates the row in place. Anything that changes several rows
@@ -28,8 +29,8 @@ function choose(message, count) {
  * @param {Array} options.rows        The rows on this page, as the page renders them.
  * @param {Array} options.categories  The business's active categories: { id, name, kind }.
  * @param {object} options.kindLabels Kind => label, for the category groups.
- * @param {object} options.urls       category, categorise, rules, update, destroy (with __ID__), store,
- *                                    suggest, acceptSuggestions.
+ * @param {object} options.urls       category, categorise, rules, update, destroy, transfer (with __ID__),
+ *                                    store, suggest, acceptSuggestions.
  * @param {object} options.text       Messages shown after a reload.
  * @param {number} options.categorised How many of the statement's rows have a category.
  */
@@ -53,6 +54,21 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
         errors: {},
         message: '',
         confirmingDelete: false,
+        highlighted: null,
+
+        /**
+         * Arriving from the other half of a transfer (#row-<id>), scroll to
+         * that row and pick it out for a moment.
+         */
+        init() {
+            const id = window.location.hash.replace('#row-', '');
+
+            if (id && this.rows.some((row) => row.id === id)) {
+                this.highlighted = id;
+                this.$nextTick(() => document.getElementById(`row-${id}`)?.scrollIntoView({ block: 'center' }));
+                setTimeout(() => (this.highlighted = null), 2500);
+            }
+        },
 
         /**
          * The category groups that fit money moving this way.
@@ -210,6 +226,7 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
             }
 
             this.categorised += (previous ? 0 : 1) - (categoryId ? 0 : 1);
+            row.transfer = null;
             this.similar = data?.meta?.similar
                 ? { ...data.meta.similar, category: categoryId, categoryName: this.categoryName(categoryId) }
                 : null;
@@ -264,6 +281,33 @@ export default function statementRows({ rows, categories, kindLabels, urls, text
             } else {
                 this.notice = data?.message ?? text.failed;
                 this.similar = null;
+            }
+        },
+
+        /**
+         * Confirm that a row and another are the two halves of money moved
+         * between the business's own accounts.
+         */
+        async confirmTransfer(row, otherId) {
+            const { ok, data } = await this.request('POST', urls.transfer.replace('__ID__', row.id), { transaction: otherId });
+
+            if (ok) {
+                this.reload(text.transferConfirmed);
+            } else {
+                this.notice = data?.errors?.transaction?.[0] ?? data?.message ?? text.failed;
+            }
+        },
+
+        /**
+         * Say a pair isn't money moved between the business's own accounts.
+         */
+        async removeTransfer(row) {
+            const { ok, data } = await this.request('DELETE', urls.transfer.replace('__ID__', row.id));
+
+            if (ok) {
+                this.reload(text.transferRemoved);
+            } else {
+                this.notice = data?.message ?? text.failed;
             }
         },
 

@@ -12,6 +12,8 @@ use App\Models\Upload;
 use App\Services\Activity\RecordActivity;
 use App\Services\Categories\CategoriseByRules;
 use App\Services\Categories\SuggestCategories;
+use App\Services\Transfers\MatchOwnTransfers;
+use App\Services\Transfers\UnpairTransfers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
@@ -25,8 +27,10 @@ use Throwable;
  * statement are skipped, but only when the running balance matches too,
  * because two genuine payments can share a date, amount and reference.
  *
- * The business's rules then categorise what they can, and the AI suggests
- * a category for the rest. The suggestions are asked for outside the
+ * Money moved to or from the business's other accounts is paired with the
+ * other half and filed as a transfer between own accounts. The business's
+ * rules then categorise what they can, and the AI suggests a category for
+ * the rest. The suggestions are asked for outside the
  * database transaction and before the statement is marked read; if the AI
  * can't be reached, the rows are simply left without suggestions.
  *
@@ -38,6 +42,8 @@ class ReadStatement
         private StatementReader $reader,
         private CategoriseByRules $categoriseByRules,
         private SuggestCategories $suggestCategories,
+        private MatchOwnTransfers $matchOwnTransfers,
+        private UnpairTransfers $unpairTransfers,
         private RecordActivity $recordActivity,
     ) {}
 
@@ -84,6 +90,7 @@ class ReadStatement
         $accountMatches = $this->accountNumberMatches($reading->accountNumber, $bankAccount->account_number);
 
         $saved = DB::transaction(function () use ($upload, $reading, $bankAccount): int {
+            $this->unpairTransfers->handle($upload->transactions()->withTrashed()->get());
             $upload->transactions()->withTrashed()->forceDelete();
 
             $alreadySaved = $this->savedFingerprints($upload, $bankAccount, $reading);
@@ -112,6 +119,7 @@ class ReadStatement
                 $saved++;
             }
 
+            $this->matchOwnTransfers->handle($upload->business, $upload->transactions()->get());
             $this->categoriseByRules->handle($upload->business, $upload->transactions()->get());
 
             return $saved;

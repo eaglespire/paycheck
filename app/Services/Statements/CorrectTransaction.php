@@ -7,6 +7,8 @@ use App\Enums\TransactionDirection;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\Activity\RecordActivity;
+use App\Services\Transfers\MatchOwnTransfers;
+use App\Services\Transfers\UnpairTransfers;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -16,6 +18,10 @@ use Illuminate\Support\Facades\DB;
  * activity log. If money in becomes money out (or the other way), a
  * category that no longer fits is taken off, and a new description or
  * direction drops the AI's suggestion, which was made for the old one.
+ *
+ * A new amount, direction or date can make a row stop (or start) looking
+ * like half of a transfer between own accounts, so the row is unpaired and
+ * matched again.
  */
 class CorrectTransaction
 {
@@ -31,6 +37,8 @@ class CorrectTransaction
 
     public function __construct(
         private RecheckStatement $recheckStatement,
+        private UnpairTransfers $unpairTransfers,
+        private MatchOwnTransfers $matchOwnTransfers,
         private RecordActivity $recordActivity,
     ) {}
 
@@ -60,6 +68,12 @@ class CorrectTransaction
         }
 
         DB::transaction(function () use ($transaction, $changes, $actor): void {
+            $movesMoney = isset($changes['amount_kobo']) || isset($changes['direction']) || isset($changes['date']);
+
+            if ($movesMoney) {
+                $this->unpairTransfers->handle([$transaction]);
+            }
+
             $category = $transaction->category;
             if ($category !== null && ! $category->fits($transaction->direction)) {
                 $transaction->category_id = null;
@@ -71,6 +85,10 @@ class CorrectTransaction
             }
 
             $transaction->forceFill(['corrected_at' => now()])->save();
+
+            if ($movesMoney && $this->matchOwnTransfers->handle($transaction->business, [$transaction]) > 0) {
+                $transaction->refresh();
+            }
 
             $this->recordActivity->handle(AuditEvent::TransactionCorrected, $transaction->business, $transaction, [
                 'account' => $transaction->bankAccount()->withTrashed()->first()?->auditLabel() ?? '',

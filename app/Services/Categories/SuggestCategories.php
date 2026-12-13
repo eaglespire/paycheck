@@ -40,7 +40,7 @@ class SuggestCategories
         $groups = [];
 
         foreach ($transactions as $transaction) {
-            if ($transaction->category_id !== null) {
+            if ($transaction->category_id !== null || $transaction->matched_transaction_id !== null) {
                 continue;
             }
 

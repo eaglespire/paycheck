@@ -85,7 +85,7 @@ class StatementController extends Controller
         Gate::authorize('manageStatements', $business);
 
         return TransactionResource::collection(
-            $upload->transactions()->with(['category', 'suggestedCategory'])->orderBy('transacted_on')->orderBy('id')->paginate(200)
+            $upload->transactions()->with(['category', 'suggestedCategory', 'matchedTransaction' => fn ($query) => $query->withTrashed()])->orderBy('transacted_on')->orderBy('id')->paginate(200)
         );
     }
 

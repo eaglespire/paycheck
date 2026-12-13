@@ -38,6 +38,7 @@
             'rules' => route('api.v1.businesses.category-rules.store', $business),
             'update' => route('api.v1.businesses.transactions.update', [$business, '__ID__']),
             'destroy' => route('api.v1.businesses.transactions.destroy', [$business, '__ID__']),
+            'transfer' => route('api.v1.businesses.transactions.transfer.store', [$business, '__ID__']),
             'store' => route('api.v1.businesses.statements.transactions.store', [$business, $statement]),
             'suggest' => route('api.v1.businesses.statements.suggestions.store', [$business, $statement]),
             'acceptSuggestions' => route('api.v1.businesses.statements.suggestions.accept', [$business, $statement]),
@@ -52,6 +53,8 @@
             'noSuggestions' => __('No suggestions this time. None of the rows clearly fit a category.'),
             'accepted' => __('1 row filed under its suggested category.|:count rows filed under their suggested categories.'),
             'uncategorised' => __('Not categorised'),
+            'transferConfirmed' => __('Paired as money moved between your own accounts. Neither half counts as income or spending.'),
+            'transferRemoved' => __('Unpaired. Both rows need a category again.'),
             'everythingElse' => __('Everything else'),
             'failed' => __('Something went wrong. Please try again.'),
             'offline' => __('We could not reach the server. Check your connection and try again.'),
@@ -243,6 +246,18 @@
                             </div>
                         </li>
 
+                        @if ($transfersMatched > 0)
+                            <li class="flex items-start gap-3">
+                                <span class="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
+                                    <x-icon name="arrows-right-left" class="size-3.5" />
+                                </span>
+                                <div class="flex min-w-0 flex-col gap-1">
+                                    <p class="text-sm font-medium text-gray-950 dark:text-white">{{ trans_choice(':count transfer between your accounts|:count transfers between your accounts', $transfersMatched, ['count' => number_format($transfersMatched)]) }}</p>
+                                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ __('Paired with the other account’s statement, so they don’t count as income or spending.') }}</p>
+                                </div>
+                            </li>
+                        @endif
+
                         <li class="flex items-start gap-3">
                             <span class="mt-px grid size-6 shrink-0 place-items-center rounded-full bg-gray-100 text-gray-500 dark:bg-white/5 dark:text-gray-400">
                                 <x-icon name="document-text" class="size-3.5" />
@@ -376,7 +391,9 @@
                                 <ul class="divide-y divide-gray-100 dark:divide-white/5">
                                     <template x-for="row in day.rows" :key="row.id">
                                         <li
+                                            :id="'row-' + row.id"
                                             :class="{
+                                                'ring-2 ring-inset ring-indigo-400 bg-indigo-50/60 dark:bg-indigo-500/10': highlighted === row.id,
                                                 'bg-amber-50/60 dark:bg-amber-500/[0.06]': row.flagged,
                                                 'bg-brand-50/50 dark:bg-brand-500/[0.06]': ! row.flagged && selected.includes(row.id),
                                             }"
@@ -402,11 +419,39 @@
                                                         <span x-show="row.reference" x-text="@js(__('Ref :reference')).replace(':reference', row.reference)"></span>
                                                         <span x-show="row.corrected" class="rounded bg-gray-100 px-1.5 py-px font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300">{{ __('Corrected') }}</span>
                                                         <span x-show="row.added" class="rounded bg-gray-100 px-1.5 py-px font-semibold text-gray-600 dark:bg-white/10 dark:text-gray-300">{{ __('Added by hand') }}</span>
+                                                        <template x-if="row.transfer">
+                                                            <span class="inline-flex max-w-full items-center gap-1 rounded-full bg-indigo-50 py-0.5 pr-1 pl-2 font-medium text-indigo-700 ring-1 ring-indigo-600/15 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20">
+                                                                <x-icon name="arrows-right-left" class="size-3.5 shrink-0" />
+                                                                <a :href="row.transfer.url" :class="row.transfer.url ? 'hover:underline' : 'pointer-events-none'" class="truncate" x-text="(row.direction === 'debit' ? @js(__('Moved to :account')) : @js(__('Moved from :account'))).replace(':account', row.transfer.account)"></a>
+                                                                @if ($canEdit)
+                                                                    <button type="button" @click="removeTransfer(row)" :disabled="busy" class="grid size-4.5 shrink-0 place-items-center rounded-full text-indigo-500 hover:bg-indigo-100 hover:text-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-500/20 dark:hover:text-white" title="{{ __('Not a transfer between my accounts') }}">
+                                                                        <x-icon name="x-mark" class="size-3" stroke-width="2" />
+                                                                        <span class="sr-only">{{ __('Not a transfer between my accounts') }}</span>
+                                                                    </button>
+                                                                @endif
+                                                            </span>
+                                                        </template>
                                                         <span x-show="row.flagged" class="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
                                                             <x-icon name="exclamation-triangle" class="size-3.5" />
                                                             {{ __('The balance here doesn’t follow from the row before') }}
                                                         </span>
                                                     </div>
+                                                    <template x-if="! row.transfer && row.possibleTransfers.length > 0">
+                                                        <div class="mt-2 flex flex-col gap-1.5 rounded-lg bg-indigo-50/70 px-3 py-2 text-xs text-indigo-900 ring-1 ring-indigo-600/10 dark:bg-indigo-500/[0.07] dark:text-indigo-200 dark:ring-indigo-400/15">
+                                                            <p class="flex items-center gap-1.5 font-medium">
+                                                                <x-icon name="arrows-right-left" class="size-3.5 shrink-0" />
+                                                                <span x-text="row.direction === 'debit' ? @js(__('Possibly moved to another of your accounts:')) : @js(__('Possibly moved from another of your accounts:'))"></span>
+                                                            </p>
+                                                            <template x-for="other in row.possibleTransfers" :key="other.id">
+                                                                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 pl-5">
+                                                                    <span x-text="@js(__(':account on :date')).replace(':account', other.account).replace(':date', other.dateLabel)"></span>
+                                                                    @if ($canEdit)
+                                                                        <button type="button" @click="confirmTransfer(row, other.id)" :disabled="busy" class="font-semibold text-indigo-700 underline-offset-2 hover:underline disabled:opacity-60 dark:text-indigo-300">{{ __('Yes, pair them') }}</button>
+                                                                    @endif
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </template>
                                                 </div>
 
                                                 {{-- How much --}}
@@ -514,7 +559,7 @@
             <p class="flex items-start gap-2 text-xs text-gray-500 dark:text-gray-400">
                 <x-icon name="information-circle" class="size-4! shrink-0 text-gray-400 dark:text-gray-500" />
                 <span>
-                    {{ __('Rows marked “auto” were filed by a rule; change the category if it’s wrong. Purple suggestions come from AI and don’t count until you accept them. Spotted a misread amount or date? Use the pencil to correct it, and the balances are checked again.') }}
+                    {{ __('Rows marked “auto” were filed by a rule; change the category if it’s wrong. Purple suggestions come from AI and don’t count until you accept them. Money moved between your own accounts is paired with the other account’s statement and doesn’t count as income or spending. Spotted a misread amount or date? Use the pencil to correct it, and the balances are checked again.') }}
                     <a href="{{ route('businesses.categories', $business) }}" class="font-medium text-brand-700 hover:text-brand-800 dark:text-brand-400 dark:hover:text-brand-300">{{ __('Categories and rules') }}</a>
                 </span>
             </p>

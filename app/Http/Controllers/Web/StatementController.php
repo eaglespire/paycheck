@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Enums\CategorySource;
 use App\Enums\TransactionSource;
 use App\Enums\UploadType;
 use App\Http\Controllers\Controller;
@@ -11,6 +12,7 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Models\Upload;
 use App\Services\Categories\CategorySuggester;
+use App\Services\Transfers\TransferCandidates;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -53,16 +55,21 @@ class StatementController extends Controller
         $upload->load(['bankAccount' => fn ($query) => $query->withTrashed()->with('bank'), 'uploader']);
 
         $transactions = $upload->wasRead()
-            ? $upload->transactions()->with(['category', 'suggestedCategory'])->orderBy('transacted_on')->orderBy('id')->paginate(250)
+            ? $upload->transactions()
+                ->with(['category', 'suggestedCategory', 'matchedTransaction' => fn ($query) => $query->withTrashed()->with(['upload', 'bankAccount' => fn ($query) => $query->withTrashed()->with('bank')])])
+                ->orderBy('transacted_on')
+                ->orderBy('id')
+                ->paginate(250)
             : null;
 
         return view('businesses.statement', [
             'business' => $business,
             'statement' => $upload,
             'transactions' => $transactions,
-            'rows' => $transactions === null ? [] : $this->rows($upload, $transactions->getCollection()),
+            'rows' => $transactions === null ? [] : $this->rows($business, $upload, $transactions->getCollection()),
             'categories' => $business->categories()->active()->orderBy('name')->get(),
             'categorised' => $upload->transactions()->whereNotNull('category_id')->count(),
+            'transfersMatched' => $upload->transactions()->whereNotNull('matched_transaction_id')->count(),
             'canEdit' => $business->hasActiveSubscription(),
             'canSuggest' => $suggester->enabled(),
             'canDelete' => $request->user()->can('deleteStatements', $business),
@@ -92,13 +99,18 @@ class StatementController extends Controller
 
     /**
      * The rows as the page's script needs them: values for the edit form,
-     * labels for showing, and whether the balance check flagged the row.
+     * labels for showing, whether the balance check flagged the row, and the
+     * other half of a transfer between own accounts, paired or possible.
      *
      * @param  Collection<int, Transaction>  $transactions
      * @return list<array<string, mixed>>
      */
-    private function rows(Upload $upload, Collection $transactions): array
+    private function rows(Business $business, Upload $upload, Collection $transactions): array
     {
+        $unpaired = $transactions->filter(fn (Transaction $transaction): bool => $transaction->matched_transaction_id === null
+            && $transaction->category_source !== CategorySource::Manual);
+        $candidates = TransferCandidates::around($business, $unpaired);
+
         $flagged = [];
         $mismatches = $upload->summary('balance_check.mismatches');
 
@@ -129,7 +141,47 @@ class StatementController extends Controller
             'added' => $transaction->source === TransactionSource::Manual,
             'flagged' => $transaction->balance_after_kobo !== null
                 && isset($flagged[$transaction->transacted_on->toDateString().'|'.$transaction->balance_after_kobo]),
+            'transfer' => $this->transfer($business, $transaction),
+            'possibleTransfers' => $unpaired->contains($transaction) ? $this->possibleTransfers($candidates, $transaction) : [],
         ])->all());
+    }
+
+    /**
+     * The other half of a transfer between own accounts, for the row's
+     * "Moved to" or "Moved from" link.
+     *
+     * @return array{account: string, dateLabel: string, url: string|null}|null
+     */
+    private function transfer(Business $business, Transaction $transaction): ?array
+    {
+        $other = $transaction->matchedTransaction;
+
+        if ($other === null) {
+            return null;
+        }
+
+        return [
+            'account' => $other->bankAccount->auditLabel(),
+            'dateLabel' => $other->transacted_on->translatedFormat('j M Y'),
+            'url' => $other->upload === null || $other->trashed()
+                ? null
+                : route('businesses.statements.show', [$business, $other->upload]).'#row-'.$other->ulid,
+        ];
+    }
+
+    /**
+     * The rows that might be the other half of this one, for a person to
+     * confirm, when matching wasn't sure enough to pair them itself.
+     *
+     * @return list<array{id: string, account: string, dateLabel: string}>
+     */
+    private function possibleTransfers(TransferCandidates $candidates, Transaction $transaction): array
+    {
+        return array_map(fn (array $candidate): array => [
+            'id' => $candidate['transaction']->ulid,
+            'account' => $candidate['transaction']->bankAccount->auditLabel(),
+            'dateLabel' => $candidate['transaction']->transacted_on->translatedFormat('j M Y'),
+        ], array_slice($candidates->for($transaction), 0, 3));
     }
 
     /**

@@ -10,15 +10,18 @@ use App\Models\Upload;
 use App\Models\User;
 use App\Services\Activity\RecordActivity;
 use App\Services\Categories\CategoriseByRules;
+use App\Services\Transfers\MatchOwnTransfers;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Add a row the AI missed to a statement, then check the statement again.
- * The row is saved as added by hand, and the rules categorise it like any other.
+ * The row is saved as added by hand, and is paired with the other half of a
+ * transfer between own accounts, or categorised by the rules, like any other.
  */
 class AddStatementRow
 {
     public function __construct(
+        private MatchOwnTransfers $matchOwnTransfers,
         private CategoriseByRules $categoriseByRules,
         private RecheckStatement $recheckStatement,
         private RecordActivity $recordActivity,
@@ -44,7 +47,8 @@ class AddStatementRow
             $transaction->business_id = $upload->business_id;
             $transaction->save();
 
-            $this->categoriseByRules->handle($upload->business, [$transaction]);
+            $this->matchOwnTransfers->handle($upload->business, [$transaction]);
+            $this->categoriseByRules->handle($upload->business, [$transaction->refresh()]);
 
             $this->recordActivity->handle(AuditEvent::TransactionAdded, $upload->business, $transaction, [
                 'account' => $upload->bankAccount()->withTrashed()->first()?->auditLabel() ?? '',

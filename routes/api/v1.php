@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\StatementController;
 use App\Http\Controllers\Api\V1\StatementSuggestionController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\TransactionController;
+use App\Http\Controllers\Api\V1\TransferController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -128,6 +129,8 @@ Route::middleware('auth:sanctum')->group(function () {
                     Route::patch('transactions/{transaction}', [TransactionController::class, 'update'])->name('transactions.update');
                     Route::delete('transactions/{transaction}', [TransactionController::class, 'destroy'])->name('transactions.destroy');
                     Route::put('transactions/{transaction}/category', [TransactionController::class, 'category'])->name('transactions.category');
+                    Route::post('transactions/{transaction}/transfer', [TransferController::class, 'store'])->name('transactions.transfer.store');
+                    Route::delete('transactions/{transaction}/transfer', [TransferController::class, 'destroy'])->name('transactions.transfer.destroy');
                 });
 
                 Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');

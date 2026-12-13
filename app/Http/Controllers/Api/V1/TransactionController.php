@@ -53,7 +53,7 @@ class TransactionController extends Controller
         $this->ensureNotBeingRead($transaction);
 
         return new TransactionResource(
-            $correctTransaction->handle($transaction, $request->details(), $request->user())->load('category')
+            $correctTransaction->handle($transaction, $request->details(), $request->user())->load(['category', 'matchedTransaction'])
         );
     }
 

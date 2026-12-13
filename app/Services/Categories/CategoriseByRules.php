@@ -12,7 +12,7 @@ use App\Models\Transaction;
  * Categorise rows that have no category yet, using the business's own
  * rules first and then the built-in ones. Within each, the longest phrase
  * wins, so "SMS ALERT REVERSAL" beats "SMS ALERT". Rows that already have
- * a category are left alone.
+ * a category, or are half of a transfer between own accounts, are left alone.
  */
 class CategoriseByRules
 {
@@ -32,7 +32,7 @@ class CategoriseByRules
         $idsByTarget = [];
 
         foreach ($transactions as $transaction) {
-            if ($transaction->category_id !== null) {
+            if ($transaction->category_id !== null || $transaction->matched_transaction_id !== null) {
                 continue;
             }
 

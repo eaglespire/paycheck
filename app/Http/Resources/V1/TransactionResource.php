@@ -11,10 +11,13 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * the direction ("credit" for money in, "debit" for money out) gives the sign.
  *
  * "category_source" says how it got its category: "manual" (a person chose
- * it), "rule" or "built_in" (filed automatically), or null if it has none.
+ * it), "rule" or "built_in" (filed automatically), "matched" (paired as a
+ * transfer between own accounts), or null if it has none.
  * "suggested_category" is the AI's suggestion for a row with no category,
  * shown until someone confirms a category; it never counts on its own.
  * "corrected" is true once a person has corrected a detail the AI read.
+ * "matched_transaction" is the id of the other half when the row is money
+ * moved between the business's own accounts (category_source "matched").
  *
  * @mixin Transaction
  */
@@ -41,6 +44,7 @@ class TransactionResource extends JsonResource
             'category_source' => $this->category_source?->value,
             'suggested_category' => new CategoryResource($this->whenLoaded('suggestedCategory')),
             'corrected' => $this->corrected_at !== null,
+            'matched_transaction' => $this->whenLoaded('matchedTransaction', fn (): ?string => $this->matchedTransaction?->ulid),
         ];
     }
 }

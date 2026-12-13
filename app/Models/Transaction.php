@@ -21,6 +21,9 @@ use Illuminate\Support\Number;
  * The amount is always positive; the direction gives the sign. Deleted
  * transactions are soft deleted so income is never lost from the record.
  *
+ * Money moved between two of the business's own accounts is a pair of
+ * rows, one out and one in, that point at each other.
+ *
  * @property int $id
  * @property string $ulid
  * @property int $business_id
@@ -29,6 +32,7 @@ use Illuminate\Support\Number;
  * @property int|null $category_id
  * @property CategorySource|null $category_source
  * @property int|null $suggested_category_id
+ * @property int|null $matched_transaction_id
  * @property TransactionDirection $direction
  * @property int $amount_kobo
  * @property int|null $balance_after_kobo
@@ -48,6 +52,7 @@ use Illuminate\Support\Number;
  * @property-read Upload|null $upload
  * @property-read Category|null $category
  * @property-read Category|null $suggestedCategory
+ * @property-read Transaction|null $matchedTransaction
  */
 #[Fillable([
     'bank_account_id', 'upload_id', 'category_id', 'category_source', 'direction', 'amount_kobo', 'balance_after_kobo',
@@ -180,5 +185,15 @@ class Transaction extends Model
     public function suggestedCategory(): BelongsTo
     {
         return $this->belongsTo(Category::class, 'suggested_category_id');
+    }
+
+    /**
+     * Get the other half of a transfer between the business's own accounts.
+     *
+     * @return BelongsTo<Transaction, $this>
+     */
+    public function matchedTransaction(): BelongsTo
+    {
+        return $this->belongsTo(Transaction::class, 'matched_transaction_id');
     }
 }
