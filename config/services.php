@@ -20,7 +20,12 @@ return [
         'base_url' => env('PAYSTACK_BASE_URL', 'https://api.paystack.co'),
     ],
 
-    // Reads bank statements. The key lives only in .env, never in the code.
+    // Read bank statements (config/statements.php picks which one). The keys
+    // live only in .env, never in the code.
+    'openai' => [
+        'api_key' => env('OPENAI_API_KEY'),
+    ],
+
     'anthropic' => [
         'api_key' => env('ANTHROPIC_API_KEY'),
     ],

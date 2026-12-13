@@ -8,6 +8,7 @@ use App\Models\BusinessInvitation;
 use App\Models\Upload;
 use App\Models\User;
 use App\Services\Statements\AnthropicStatementReader;
+use App\Services\Statements\OpenAiStatementReader;
 use App\Services\Statements\StatementReader;
 use App\View\Composers\BusinessSwitcherComposer;
 use Carbon\CarbonImmutable;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use InvalidArgumentException;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,7 +30,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(StatementReader::class, AnthropicStatementReader::class);
+        $this->app->bind(StatementReader::class, fn (): StatementReader => match (config('statements.reader.driver')) {
+            'openai' => new OpenAiStatementReader,
+            'anthropic' => new AnthropicStatementReader,
+            default => throw new InvalidArgumentException('STATEMENTS_AI_DRIVER must be openai or anthropic.'),
+        });
     }
 
     /**

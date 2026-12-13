@@ -4,6 +4,7 @@ use App\Enums\TransactionDirection;
 use App\Exceptions\StatementUnreadable;
 use App\Services\Statements\AnthropicStatementReader;
 use App\Services\Statements\BalanceCheck;
+use App\Services\Statements\ReadingInstructions;
 use App\Services\Statements\StatementReading;
 use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
@@ -147,7 +148,7 @@ describe('the balance check', function () {
 
 describe('the AI reader', function () {
     it('asks for a strict shape: every field required, nothing extra', function () {
-        $schema = AnthropicStatementReader::schema();
+        $schema = ReadingInstructions::schema();
 
         expect($schema['additionalProperties'])->toBeFalse()
             ->and($schema['required'])->toEqualCanonicalizing(array_keys($schema['properties']))
@@ -155,8 +156,8 @@ describe('the AI reader', function () {
             ->and($schema['properties']['transactions']['items']['required'])->toEqualCanonicalizing(array_keys($schema['properties']['transactions']['items']['properties']));
     });
 
-    it('sends the PDF with the JSON schema, and reads the streamed reply', function (string $stopReason, ?string $error) {
-        config(['services.anthropic.api_key' => 'sk-ant-test-fake', 'statements.reader.model' => 'claude-haiku-5-5', 'statements.reader.effort' => 'low']);
+    it('sends the PDF to Claude with the JSON schema, and reads the streamed reply', function (string $stopReason, ?string $error) {
+        config(['services.anthropic.api_key' => 'sk-ant-test-fake', 'statements.reader.anthropic.model' => 'claude-haiku-5-5', 'statements.reader.effort' => 'low']);
 
         $answer = json_encode(FakeStatementReader::statement(), JSON_THROW_ON_ERROR);
         $event = fn (string $type, array $data): string => "event: {$type}\ndata: ".json_encode(['type' => $type, ...$data], JSON_THROW_ON_ERROR)."\n\n";
@@ -190,7 +191,7 @@ describe('the AI reader', function () {
             ->and($body['model'])->toBe('claude-haiku-5-5')
             ->and($body['stream'])->toBeTrue()
             ->and($body['output_config']['effort'])->toBe('low')
-            ->and($body['output_config']['format'])->toBe(['type' => 'json_schema', 'schema' => AnthropicStatementReader::schema()])
+            ->and($body['output_config']['format'])->toBe(['type' => 'json_schema', 'schema' => ReadingInstructions::schema()])
             ->and($body['messages'][0]['content'][0])->toBe(['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode('%PDF-1.4 statement')]])
             ->and($body['system'])->toContain('Nigerian bank statements');
 
@@ -204,7 +205,7 @@ describe('the AI reader', function () {
         'declined' => ['refusal', 'Make sure it’s a bank statement'],
     ]);
 
-    it('won’t run without an API key', function () {
+    it('won’t ask Claude without an API key', function () {
         config(['services.anthropic.api_key' => null]);
 
         (new AnthropicStatementReader)->read('%PDF-1.4');

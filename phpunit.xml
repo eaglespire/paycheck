@@ -36,5 +36,7 @@
         <env name="PAYSTACK_SECRET_KEY" value="sk_test_fake"/>
         <env name="PAYSTACK_BASE_URL" value="https://api.paystack.co"/>
         <env name="ANTHROPIC_API_KEY" value=""/>
+        <env name="OPENAI_API_KEY" value=""/>
+        <env name="STATEMENTS_AI_DRIVER" value="openai"/>
     </php>
 </phpunit>

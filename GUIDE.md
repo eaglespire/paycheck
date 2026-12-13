@@ -93,13 +93,15 @@ Without the webhook, checkout still works, because the page Paystack sends you b
 
 If a webhook fails to process, its error is saved on the `paystack_events` row (`last_error`) and the job retries.
 
-### The AI that reads statements (Anthropic)
+### The AI that reads statements (OpenAI or Anthropic)
 
-StatementIQ sends each uploaded PDF to Claude, Anthropic's AI, to read the rows.
+StatementIQ sends each uploaded PDF to an AI to read the rows. `STATEMENTS_AI_DRIVER` in `.env` picks who: `openai` (the default) or `anthropic`. Both get the same instructions and must answer in the same shape (`app/Services/Statements/ReadingInstructions.php`), so switching needs no other change.
 
-- The key goes in `.env` as `ANTHROPIC_API_KEY`, with the same rules as the Paystack keys: never commit it, paste it into chat, or print it. Create one at console.anthropic.com.
-- **Every real reading costs money**, roughly $0.20–0.30 for a 5-page statement on Claude Opus 5.5 and under $0.01 on Claude Haiku 5.5. Tests never call it: they use a fake reader (`tests/Fakes/FakeStatementReader.php`).
-- **Choosing the model:** set `STATEMENTS_AI_MODEL` in `.env`. Each upload records the model it was read with and the tokens it used (`uploads.ai_model`, `ai_input_tokens`, `ai_output_tokens`). The plan is to read the same real statements with Opus 5.5 and then Haiku 5.5, and keep the cheapest one whose readings pass the balance check.
+- The keys go in `.env` as `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`, with the same rules as the Paystack keys: never commit them, paste them into chat, or print them. Only the chosen provider's key is needed. Create one at platform.openai.com or console.anthropic.com.
+- **A key already set in your terminal wins over `.env`.** If `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` is exported in your shell (some AI tools do this), the app uses that one, or an empty one. Run with `env -u OPENAI_API_KEY -u ANTHROPIC_API_KEY …` if that happens.
+- **Every real reading costs money.** Prices per million tokens (in / out): `gpt-6.3-astra` $8 / $40, `gpt-6-luna` $0.10 / $0.50, `claude-opus-5-5` $4 / $20, `claude-haiku-5-5` $0.10 / $0.50. A short statement on a flagship model is roughly $0.20–0.30; on the small models, a cent or less. Tests never call either provider: they use a fake reader (`tests/Fakes/FakeStatementReader.php`) or faked HTTP replies.
+- **Choosing the model:** set `STATEMENTS_OPENAI_MODEL` (or `STATEMENTS_ANTHROPIC_MODEL`) in `.env`. Each upload records the model it was read with and the tokens it used (`uploads.ai_model`, `ai_input_tokens`, `ai_output_tokens`). The default is `gpt-6-luna`: in a trial on three real statements (Zenith and FirstBank, 1–2 pages each) it passed the balance check on all of them, with every date, amount and balance identical to the flagship `gpt-6.3-astra`, for about $0.001–0.002 a statement. Still to try before going live: long statements (10+ pages), scans, and other banks (GTBank, Access, UBA, Moniepoint, OPay). If a bank's statements fail the check on `gpt-6-luna`, compare them on `gpt-6.3-astra`.
+- OpenAI is asked not to keep the request (`store: false`).
 - Real sample statements used for testing stay **outside the repo**. Never commit a real statement.
 
 ---
@@ -193,7 +195,7 @@ StatementIQ, step 1 of 3: upload a bank statement PDF and get its rows as record
 - **Monthly allowance:** Starter 5, Business 20 (from `config/plans.php`). A trial gets the Starter allowance. Failed readings don't count; deleted statements do. A client covered only by its accounting firm's plan has no limit of its own for now. Uploading needs an active plan.
 - Not built yet: correcting rows and categories (step 2), Excel export and the turnover tracker (step 3), password-protected PDFs, CSV statements, bulk upload for firms.
 
-To try it: put an `ANTHROPIC_API_KEY` in `.env`, keep the queue running (`composer run dev`), add a naira bank account, then open **Statements** in the sidebar and upload a PDF statement.
+To try it: put an `OPENAI_API_KEY` in `.env` (or set `STATEMENTS_AI_DRIVER=anthropic` and add an `ANTHROPIC_API_KEY`), keep the queue running (`composer run dev`), add a naira bank account, then open **Statements** in the sidebar and upload a PDF statement.
 
 ### Activity log (`/b/{business}/activity`)
 
@@ -234,7 +236,7 @@ Prices, limits and tax rules live in `config/`, not in the code.
 | `config/billing.php` | Trial length (14 days), reminder timing (3 days before), grace period (7 days), VAT switch (off, 7.5%) |
 | `config/tax.php` | Small-company thresholds: ₦100m turnover, ₦250m fixed assets |
 | `config/banks.php` | Our overrides for banks (short names, logos, popular banks), plus name-check limits |
-| `config/statements.php` | Largest upload (10 MB), and the AI model, effort and output limit used to read statements |
+| `config/statements.php` | Largest upload (10 MB), and which AI reads statements: provider, model, effort, output limit and timeouts |
 | `config/businesses.php` | Invitation expiry (7 days), sending limit (30 an hour), and accounting-firm request expiry (`link_requests.expire_after_days`, 7 days) |
 | `config/audit.php` | When IP and browser details are cleared (12 months) |
 | `config/app.php` | `display_timezone`: the timezone people see (Africa/Lagos) |
@@ -293,8 +295,8 @@ Run one file with `php artisan test --compact tests/Feature/Services/Billing/Che
 - [ ] Add the live webhook URL in Paystack's dashboard: `https://<domain>/api/webhooks/paystack`.
 - [ ] Tell the app which proxy sits in front of it: add the load balancer's addresses to `trustProxies` in `bootstrap/app.php` (Laravel Cloud: `'*'`). Otherwise email verification and other signed links fail with "Invalid signature", and visitor IPs show as the proxy's.
 - [ ] Run a queue worker that stays up (e.g. Supervisor or Laravel Cloud workers). Give it a timeout of at least 600 seconds (reading a long statement can take minutes) and keep `DB_QUEUE_RETRY_AFTER` above that (the default is 660).
-- [ ] Put the `ANTHROPIC_API_KEY` into the server's environment variables, and set `STATEMENTS_AI_MODEL` to the model chosen from real statements.
-- [ ] Say in the privacy policy that uploaded statements are sent to Anthropic to be read (Nigeria Data Protection Act). Check Anthropic's data-retention terms for the account.
+- [ ] Put the chosen provider's key (`OPENAI_API_KEY` or `ANTHROPIC_API_KEY`) into the server's environment variables, and set `STATEMENTS_AI_DRIVER` and the model to the ones chosen from real statements.
+- [ ] Say in the privacy policy that uploaded statements are sent to that AI provider to be read (Nigeria Data Protection Act). Check its data-retention terms for the account.
 - [ ] Add the scheduler cron entry (section 3).
 - [ ] Set up real email sending and the "from" address.
 - [ ] Do one real test-mode payment, renewal and cancellation end to end. The webhook payload shapes come from Paystack's spec and haven't been seen live yet.
