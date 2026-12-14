@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\InvitationController;
 use App\Http\Controllers\Api\V1\LinkRequestController;
 use App\Http\Controllers\Api\V1\LinkRequestResponseController;
 use App\Http\Controllers\Api\V1\MemberController;
+use App\Http\Controllers\Api\V1\MoneyController;
 use App\Http\Controllers\Api\V1\PlanController;
 use App\Http\Controllers\Api\V1\PracticeController;
 use App\Http\Controllers\Api\V1\StatementController;
@@ -106,6 +107,8 @@ Route::middleware('auth:sanctum')->group(function () {
                         Route::post('resume', 'resume')->middleware('throttle:billing')->name('resume');
                         Route::post('card-link', 'cardLink')->middleware('throttle:billing')->name('card-link');
                     });
+
+                Route::get('money', MoneyController::class)->name('money');
 
                 Route::get('statements', [StatementController::class, 'index'])->name('statements.index');
                 Route::post('statements', [StatementController::class, 'store'])

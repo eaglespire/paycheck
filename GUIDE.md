@@ -204,9 +204,20 @@ StatementIQ, step 1 of 3: upload a bank statement PDF and get its rows as record
   - Two rows can be halves if they're in different accounts of the same business, one money in and one money out, for exactly the same amount, and at most **3 working days** apart (weekends are skipped, so Friday → Monday is 1 working day; public holidays aren't). Either the transaction date or the value date can be used, whichever are closest.
   - Paycheck pairs on its own only when it's sure: the closest match is within 1 working day and is the only one that close, or it's the only possible match at all; and it has to be sure in both directions. Otherwise the row shows **Possibly moved to/from another of your accounts** with up to three choices and **Yes, pair them**.
   - Rows someone filed by hand are never paired automatically. Choosing another category for either half, correcting its amount, date or direction, deleting it, or deleting its statement unpairs both halves (the other half goes back to uncategorised). The ✕ on the link does the same. Confirming and undoing a pair go into the activity log.
-- Not built yet: the Money page and turnover tracker (step 3b), the year-end Excel pack (step 3c), password-protected PDFs, CSV statements, bulk upload for firms.
+- Not built yet: the year-end Excel pack (step 3c), password-protected PDFs, CSV statements, bulk upload for firms.
 
 To try it: put an `OPENAI_API_KEY` in `.env` (or set `STATEMENTS_AI_DRIVER=anthropic` and add an `ANTHROPIC_API_KEY`), keep the queue running (`composer run dev`), add a naira bank account, then open **Statements** in the sidebar and upload a PDF statement.
+
+### Money (`/b/{business}/money`, owner and accountant)
+
+Income across all the business's accounts for a financial year, worked out from its statements (step 3b). The numbers come from one place, `app/Services/Money/SummariseMoney.php`, which the overview card and the API use too.
+
+- **Turnover** is money in filed under an income category (by a person, a rule or matching). Money moved between the business's own accounts, reversals, loans, owner money and AI suggestions nobody has accepted don't count. Money in with no category yet is shown apart, as a striped strip on the bar and in the card, because it could be income; it's never counted until someone files it.
+- **The threshold card** shows turnover against the ₦100m small-company threshold, turns amber at 80% (`tax.small_company.warning_percent`) and says when it's over. Once **3 months** have statements for every account, it projects the year from their average ("about ₦107M this financial year") and, if that would pass ₦100m this year, the month it would. Professional services firms see their income without a threshold or projection.
+- **Statements on file** is a grid of each naira account by month, from the periods printed on statements that were read: covered, part of the month, missing (a month that's over with no statement) or not due yet. A covered square opens its statement; a missing one opens the upload with that account chosen (`/statements?upload=1&account=…`). An account opened mid-year shows its earlier months as missing.
+- **Month by month**: a chart of income with uncategorised money in on top, and a table of income, spending, money moved between accounts and uncategorised money in.
+- A picker shows earlier financial years once they have rows. The page works on a read-only business.
+- The overview's turnover card is live for the owner and the accountant, with a link here. Staff don't see it, since they can't see statements.
 
 ### Categories (`/b/{business}/categories`, owner and accountant)
 
@@ -257,7 +268,7 @@ Prices, limits and tax rules live in `config/`, not in the code.
 | --- | --- |
 | `config/plans.php` | Plan names, prices (in kobo), features, limits, and which plans are on sale |
 | `config/billing.php` | Trial length (14 days), reminder timing (3 days before), grace period (7 days), VAT switch (off, 7.5%) |
-| `config/tax.php` | Small-company thresholds: ₦100m turnover, ₦250m fixed assets |
+| `config/tax.php` | Small-company thresholds: ₦100m turnover, ₦250m fixed assets; the warning on the Money page at 80% of the turnover threshold (`warning_percent`) |
 | `config/banks.php` | Our overrides for banks (short names, logos, popular banks), plus name-check limits |
 | `config/statements.php` | Largest upload (10 MB); which AI reads statements (provider, model, effort, output limit, timeouts); category suggestions (on/off, model, batch size); and how far apart the two halves of a transfer between own accounts can be (`transfers.within_working_days`, 3) and how close for Paycheck to pair them on its own (`transfers.sure_within_working_days`, 1) |
 | `config/businesses.php` | Invitation expiry (7 days), sending limit (30 an hour), and accounting-firm request expiry (`link_requests.expire_after_days`, 7 days) |
@@ -293,6 +304,7 @@ The pages use the same API that the mobile app and outside developers will use.
 | Categories | `GET/POST categories` (`name`, `kind`), `PATCH categories/{category}` (`name` and/or `archived`), `DELETE categories/{category}` (409 if rows use it) |
 | Suggestions | `POST statements/{statement}/suggestions` (asks the AI now, returns `suggested`; 503 if it's unreachable or switched off; 3 a minute), `POST statements/{statement}/suggestions/accept` (returns `categorised`). Rows show the AI's pick as `suggested_category`. |
 | Transfers | `POST transactions/{transaction}/transfer` (`transaction`: the other half; 422 if it can't be one), `DELETE transactions/{transaction}/transfer` (unpairs both; 409 if it isn't paired). Rows show their other half as `matched_transaction` and `category_source` `matched`. |
+| Money | `GET money` (optional `year`: the calendar year the financial year starts in). Returns `turnover_kobo`, `uncategorised_in_kobo`, `threshold` (null for professional services firms), `projection` (null until 3 months have statements for every account), `months` and `coverage` (per account and month: `status`, `gap`, `days_covered`, `statement`). |
 | Rules | `GET/POST category-rules` (`phrase`, `direction`, `category`; returns `meta.applied`, the rows filed now), `DELETE category-rules/{rule}` |
 | Activity | `GET activity` |
 | Billing | `GET subscription`, `GET subscription/payments`, `POST subscription/checkout`, `/plan`, `/cancel`, `/resume`, `/card-link` |

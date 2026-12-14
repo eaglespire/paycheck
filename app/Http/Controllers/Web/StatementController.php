@@ -28,6 +28,7 @@ class StatementController extends Controller
     public function index(Request $request, Business $business): View
     {
         $bankAccounts = $business->bankAccounts()->with('bank')->orderBy('id')->get();
+        $importable = $bankAccounts->filter(fn (BankAccount $bankAccount): bool => $bankAccount->bank->supportsStatementImport())->values();
 
         return view('businesses.statements', [
             'business' => $business,
@@ -37,7 +38,10 @@ class StatementController extends Controller
                 ->latest()
                 ->latest('id')
                 ->get(),
-            'bankAccounts' => $bankAccounts->filter(fn (BankAccount $bankAccount): bool => $bankAccount->bank->supportsStatementImport())->values(),
+            'bankAccounts' => $importable,
+            // The Money page links a missing month here with its account chosen.
+            'chosenAccount' => $importable->firstWhere('ulid', $request->query('account'))->ulid
+                ?? ($importable->count() === 1 ? $importable->first()?->ulid : null),
             'hasBankAccounts' => $bankAccounts->isNotEmpty(),
             'canUpload' => $business->hasActiveSubscription(),
             'canDelete' => $request->user()->can('deleteStatements', $business),

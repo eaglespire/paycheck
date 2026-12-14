@@ -4,7 +4,9 @@ use App\Enums\BusinessRole;
 use App\Models\BankAccount;
 use App\Models\Business;
 use App\Models\BusinessInvitation;
+use App\Models\Transaction;
 use App\Models\User;
+use App\Services\Categories\SeedDefaultCategories;
 use Carbon\CarbonImmutable;
 
 it('shows the business overview to a member', function () {
@@ -75,17 +77,35 @@ it('greets the user for the time of day in Lagos', function (string $utcTime, st
     'evening' => ['17:30', 'Good evening'],
 ]);
 
-it('shows turnover against the small-company threshold for the current financial year', function () {
+it('shows turnover from the statements against the small-company threshold, with a link to the Money page', function () {
     $this->travelTo(CarbonImmutable::parse('2026-12-07 10:00', 'Africa/Lagos'));
     config(['tax.small_company.turnover_threshold_kobo' => 100_000_000_00]);
     $user = User::factory()->create();
     $business = Business::factory()->withMember($user)->create(['financial_year_start_month' => 4]);
+    app(SeedDefaultCategories::class)->handle($business);
+    Transaction::factory()->for(BankAccount::factory()->for($business))->create([
+        'amount_kobo' => 2_500_000_00,
+        'transacted_on' => '2026-05-04',
+        'category_id' => $business->categories()->where('name', 'Sales')->value('id'),
+    ]);
 
     $this->actingAs($user)
         ->get(route('businesses.overview', $business))
         ->assertSee('Apr 2026 – Mar 2027')
+        ->assertSee('₦2,500,000.00')
         ->assertSee('of the ₦100,000,000 small-company threshold')
-        ->assertSee('Not tracked yet');
+        ->assertSee(route('businesses.money', $business));
+});
+
+it('keeps turnover from staff, who can’t see statements', function () {
+    $staff = User::factory()->create();
+    $business = Business::factory()->withMember($staff, BusinessRole::Staff)->create();
+
+    $this->actingAs($staff)
+        ->get(route('businesses.overview', $business))
+        ->assertOk()
+        ->assertDontSee('Turnover this financial year')
+        ->assertSee('Business details');
 });
 
 it('tells professional services firms they cannot claim the exemption', function () {

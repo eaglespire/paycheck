@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Enums\BusinessRole;
 use App\Http\Controllers\Controller;
 use App\Models\Business;
+use App\Services\Money\SummariseMoney;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -13,9 +14,10 @@ class BusinessOverviewController extends Controller
 {
     /**
      * Show a business's overview page. Membership is checked by the route's
-     * "can:view,business" middleware, which returns 404 to outsiders.
+     * "can:view,business" middleware, which returns 404 to outsiders. The
+     * turnover card is for the owner and the accountant only.
      */
-    public function __invoke(Request $request, Business $business): View
+    public function __invoke(Request $request, Business $business, SummariseMoney $summariseMoney): View
     {
         $user = $request->user();
         $role = $user->roleIn($business);
@@ -35,9 +37,8 @@ class BusinessOverviewController extends Controller
             'hasInvitedTeam' => $members->count() > 1 || $pendingInvitationCount > 0,
             'hasBankAccount' => $isOwner && $business->bankAccounts()->exists(),
             'financialYear' => $business->financialYear($now),
-            'turnoverThresholdKobo' => config()->integer('tax.small_company.turnover_threshold_kobo'),
-            // Filled in from bank statements once StatementIQ lands; null means "not tracked yet".
-            'turnoverKobo' => null,
+            // Turnover comes from bank statements, which staff can't see.
+            'money' => $user->can('manageStatements', $business) ? $summariseMoney->handle($business) : null,
         ]);
     }
 

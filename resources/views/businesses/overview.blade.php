@@ -28,22 +28,19 @@
         </x-slot:actions>
     @endif
 
-    <div class="grid items-start gap-6 lg:grid-cols-3">
-        <div class="flex flex-col gap-6 lg:col-span-2">
-            <x-turnover-card
-                :business="$business"
-                :financial-year="$financialYear"
-                :threshold-kobo="$turnoverThresholdKobo"
-                :turnover-kobo="$turnoverKobo"
-            />
+    <div @class(['grid items-start gap-6', 'lg:grid-cols-3' => $money !== null, 'lg:grid-cols-2' => $money === null])>
+        @if ($money !== null)
+            <div class="flex flex-col gap-6 lg:col-span-2">
+                <x-turnover-card :summary="$money" :link="route('businesses.money', $business)" />
 
-            {{-- Setting up the business is the owner's job, so only they see the checklist. --}}
-            @if ($isOwner)
-                <x-setup-checklist :business="$business" :has-invited-team="$hasInvitedTeam" :has-bank-account="$hasBankAccount" />
-            @endif
-        </div>
+                {{-- Setting up the business is the owner's job, so only they see the checklist. --}}
+                @if ($isOwner)
+                    <x-setup-checklist :business="$business" :has-invited-team="$hasInvitedTeam" :has-bank-account="$hasBankAccount" />
+                @endif
+            </div>
+        @endif
 
-        <div class="flex flex-col gap-6">
+        <div @class(['flex flex-col gap-6' => $money !== null, 'contents' => $money === null])>
             <x-team-card :business="$business" :members="$members" :pending-invitation-count="$pendingInvitationCount" :can-manage="$isOwner" />
 
             <section class="rounded-2xl bg-white dark:bg-gray-900 shadow-xs ring-1 ring-gray-200 dark:ring-white/10">

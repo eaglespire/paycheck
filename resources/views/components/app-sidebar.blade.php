@@ -41,6 +41,7 @@
         <x-nav.link icon="shield-check" soon>{{ __('Payments') }}</x-nav.link>
         @if ($business && $user->can('manageStatements', $business))
             <x-nav.link icon="document-text" :href="route('businesses.statements', $business)" :active="request()->routeIs('businesses.statements*')">{{ __('Statements') }}</x-nav.link>
+            <x-nav.link icon="banknotes" :href="route('businesses.money', $business)" :active="request()->routeIs('businesses.money')">{{ __('Money') }}</x-nav.link>
         @else
             <x-nav.link icon="document-text" soon>{{ __('Statements') }}</x-nav.link>
         @endif

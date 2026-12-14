@@ -19,6 +19,9 @@ return [
     'small_company' => [
         'turnover_threshold_kobo' => 100_000_000_00,
         'fixed_assets_threshold_kobo' => 250_000_000_00,
+
+        // Warn once turnover reaches this share of the threshold, in percent.
+        'warning_percent' => 80,
     ],
 
 ];

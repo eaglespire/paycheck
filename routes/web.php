@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\ClientController;
 use App\Http\Controllers\Web\DashboardController;
 use App\Http\Controllers\Web\InvitationController;
 use App\Http\Controllers\Web\LinkRequestController;
+use App\Http\Controllers\Web\MoneyController;
 use App\Http\Controllers\Web\StatementController;
 use App\Http\Controllers\Web\TeamController;
 use Illuminate\Support\Facades\Auth;
@@ -44,6 +45,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::middleware('can:manageStatements,business')->scopeBindings()->group(function () {
             Route::get('b/{business}/statements', [StatementController::class, 'index'])->name('businesses.statements');
             Route::get('b/{business}/statements/{upload}', [StatementController::class, 'show'])->name('businesses.statements.show');
+            Route::get('b/{business}/money', MoneyController::class)->name('businesses.money');
         });
     });
 });

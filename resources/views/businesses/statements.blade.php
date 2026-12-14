@@ -179,7 +179,7 @@
                 <form
                     x-data="apiForm({
                         url: @js(route('api.v1.businesses.statements.store', $business)),
-                        fields: { bank_account: @js($bankAccounts->count() === 1 ? $bankAccounts->first()->ulid : ''), file: null },
+                        fields: { bank_account: @js($chosenAccount ?? ''), file: null },
                         redirect: @js(route('businesses.statements.show', [$business, '__ID__'])),
                         flash: @js(__('Statement uploaded. We’re reading it now.')),
                     })"
