@@ -122,6 +122,10 @@ In production, the schedule needs one cron entry: `* * * * * cd /path/to/app && 
 
 ## 4. What's built so far
 
+### Landing page (`/`)
+
+The public home page, built around what bank apps can't show: turnover across every account against the ₦100m small-company threshold, transfers between your own accounts left out, and missing months flagged. It has a preview of the Money page, how it works, the banks it reads, features, the three tools (Statements live, Payments and Invoices coming soon), a section for accounting firms, pricing and common questions. Prices, plan features and which plans say "Coming soon" come from `config/plans.php`; the trial length comes from `config/billing.php`, so the page changes when those do. Signed-in visitors see **Go to dashboard** instead of the sign-up buttons. There are no testimonials or usage figures; add real ones when you have them. The bank logos are the ones in `public/images/banks`.
+
 ### Accounts
 
 Sign up, log in, email verification and password reset. Unverified users can't reach the app, except to accept an invitation (accepting one verifies the email). Deleted users are soft deleted, and their email stays taken.
@@ -229,7 +233,7 @@ Every business starts with 17 categories in four kinds: income (only money in un
 
 ### Light and dark mode
 
-The account menu (bottom of the sidebar) has a **Theme** switch: Light, Dark or System. System follows the device and changes with it. The choice is saved in the browser (`localStorage`), not the account, so each device can differ. The theme is set before the page draws, so there's no flash of the wrong one. Every screen supports both, including the login and sign-up pages (which follow the device, or the last choice made in that browser). The landing page will follow when it's built. When adding a screen, give each colour class its `dark:` partner, using the same palette: page `bg-black`, cards `bg-gray-900`, rings `ring-white/10`, muted text `gray-400`, brand accents `brand-400`.
+The account menu (bottom of the sidebar) has a **Theme** switch: Light, Dark or System. System follows the device and changes with it. The choice is saved in the browser (`localStorage`), not the account, so each device can differ. The theme is set before the page draws, so there's no flash of the wrong one. Every screen supports both, including the login and sign-up pages (which follow the device, or the last choice made in that browser). The landing page has its own sun/moon button in the top bar. When adding a screen, give each colour class its `dark:` partner, using the same palette: page `bg-black`, cards `bg-gray-900`, rings `ring-white/10`, muted text `gray-400`, brand accents `brand-400`.
 
 ### Activity log (`/b/{business}/activity`)
 
