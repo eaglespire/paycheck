@@ -8,12 +8,8 @@
     $primaryButton = 'inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-brand-700 dark:bg-brand-600 px-4 text-sm font-semibold text-white shadow-[inset_0_1px_0_0_rgb(255_255_255/0.14),0_1px_2px_0_rgb(0_0_0/0.1)] ring-1 ring-brand-800 dark:ring-brand-500 transition hover:bg-brand-800 dark:hover:bg-brand-500';
     $stripes = 'bg-[repeating-linear-gradient(135deg,var(--color-brand-300)_0_3px,var(--color-brand-100)_3px_6px)] dark:bg-[repeating-linear-gradient(135deg,var(--color-brand-700)_0_3px,var(--color-brand-900)_3px_6px)]';
 
-    $totals = [
-        'income' => array_sum(array_column($summary->months, 'incomeKobo')),
-        'spending' => array_sum(array_column($summary->months, 'spendingKobo')),
-        'moved' => array_sum(array_column($summary->months, 'movedKobo')),
-        'uncategorised' => array_sum(array_column($summary->months, 'uncategorisedInKobo')),
-    ];
+    $yearTotals = $summary->totals();
+    $totals = ['income' => $yearTotals['incomeKobo'], 'spending' => $yearTotals['spendingKobo'], 'moved' => $yearTotals['movedKobo'], 'uncategorised' => $yearTotals['uncategorisedInKobo']];
 
     // The chart's scale: a round step so the gridlines land on clean amounts.
     $tallest = max(0, ...array_map(fn (array $month) => $month['incomeKobo'] + $month['uncategorisedInKobo'], $summary->months));
@@ -38,13 +34,13 @@
 
     <x-slot:actions>
         @if (count($summary->years) > 1)
-            <div class="relative">
+            <div class="relative w-full sm:w-auto">
                 <label for="year" class="sr-only">{{ __('Financial year') }}</label>
                 <select
                     id="year"
                     x-data
                     @change="window.location = $event.target.value"
-                    class="h-10 appearance-none rounded-lg border-0 bg-white py-0 pr-9 pl-3.5 text-sm font-semibold text-gray-700 shadow-xs ring-1 ring-gray-300 focus:ring-2 focus:ring-brand-600 focus:outline-none dark:bg-gray-900 dark:text-gray-200 dark:ring-white/15"
+                    class="h-10 w-full appearance-none rounded-lg border-0 bg-white py-0 pr-9 pl-3.5 text-sm font-semibold text-gray-700 shadow-xs ring-1 ring-gray-300 focus:ring-2 focus:ring-brand-600 focus:outline-none dark:bg-gray-900 dark:text-gray-200 dark:ring-white/15"
                 >
                     @foreach ($summary->years as $year)
                         @php
@@ -58,10 +54,16 @@
                 <x-icon name="chevron-down" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-gray-400" />
             </div>
         @endif
-        <a href="{{ $uploadUrl() }}" class="{{ $secondaryButton }}">
+        <a href="{{ $uploadUrl() }}" class="{{ $secondaryButton }} w-full sm:w-auto">
             <x-icon name="arrow-up-tray" class="size-4 text-gray-500 dark:text-gray-400" />
             {{ __('Upload statement') }}
         </a>
+        @if ($summary->hasStatements)
+            <a href="{{ route('businesses.money.export', [$business, 'year' => $summary->year()]) }}" class="{{ $primaryButton }} w-full sm:w-auto" title="{{ __('An Excel file with the summary, totals by category, every row, transfers between your accounts and missing statements') }}">
+                <x-icon name="arrow-down-tray" class="size-4" />
+                {{ __('Download year-end pack') }}
+            </a>
+        @endif
     </x-slot:actions>
 
     @unless ($summary->hasStatements)

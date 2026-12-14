@@ -38,6 +38,7 @@
         [__('Does money I move between my own accounts count as income?'), __('No. When money leaves one of your accounts and arrives in another, :app pairs the two rows and leaves both out of income and spending. If it isn’t sure which rows go together, it asks you to confirm.', ['app' => config('app.name')])],
         [__('What is sent to the AI?'), __('To read a statement, the PDF is sent to our AI provider (currently OpenAI). We ask it not to keep the file or its answer, and it doesn’t train its models on data sent this way. To suggest categories, only each row’s description, amount and whether money came in or went out are sent. Your statements are stored privately, and only your business’s owner and accountants can open them.')],
         [__('Does the AI decide my categories?'), __('No. Rules you save file rows for you, and AI only suggests a category for the rest. Suggestions are marked in purple and don’t count until you accept them.')],
+        [__('Can I give the figures to my accountant?'), __('Yes. Download the year-end pack from the Money page: an Excel file with a summary, totals by category, every row, the transfers between your accounts and the statements still missing. It works even if your plan has ended.')],
         [__('Can my accountant use it?'), __('Yes. Invite your accountant to your business, and they can upload statements and categorise rows with you. Accounting firms get a firm account, where everyone in the firm can work on every client.')],
         [__('Do I need a card to start?'), __('No. Your first business gets :days days free, with no card. Choose a plan any time during the trial, and your first paid month starts when the trial ends.', ['days' => $trialDays])],
         [__('What happens if I stop paying?'), __('Nothing is deleted. You can still see your statements and records, but uploading and changes need an active plan.')],
@@ -317,7 +318,7 @@
                         ['calendar', __('Missing months, flagged'), __('See which months each account has a statement for, and upload the gaps before your accountant asks.')],
                         ['shield-check', __('Every balance, checked'), __('Each row must follow from the one before and the totals must match the closing balance. Overlapping statements are never counted twice.')],
                         ['sparkles', __('Categories you approve'), __('Rules file your regular customers and suppliers, AI suggests the rest, and nothing counts as income until you accept it.')],
-                        ['users', __('Your team and your accountant'), __('Invite staff and your accountant with the right access, and see who changed what in the activity log.')],
+                        ['arrow-down-tray', __('A year-end pack in Excel'), __('Download the year for your accountant: a summary, totals by category, every row, the transfers between your accounts and the statements still missing.')],
                     ] as [$icon, $title, $text])
                         <div class="{{ $card }} flex flex-col gap-3 p-6 md:col-span-3">
                             <span class="grid size-9 place-items-center rounded-lg bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-200">
@@ -342,7 +343,7 @@
 
                 <div class="mt-14 grid gap-6 md:grid-cols-3">
                     @foreach ([
-                        ['document-text', __('Statements'), true, __('Bank statements from every account into one checked set of records, with your turnover against the ₦100m threshold.')],
+                        ['document-text', __('Statements'), true, __('Bank statements from every account into one checked set of records, your turnover against the ₦100m threshold, and a year-end pack in Excel.')],
                         ['shield-check', __('Payments'), false, __('Confirm every transfer against a real bank credit before you release goods. No more fake alerts.')],
                         ['receipt', __('Invoices'), false, __('Professional invoices and receipts on WhatsApp or email, ready for NRS e-invoicing when you need it.')],
                     ] as [$icon, $title, $isLive, $text])
@@ -386,7 +387,7 @@
                     <div class="flex flex-col gap-5">
                         <p class="text-sm font-semibold text-brand-300">{{ __('For accountants and bookkeepers') }}</p>
                         <h2 class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{{ __('Every client’s turnover and missing statements, in one firm account') }}</h2>
-                        <p class="text-lg leading-relaxed text-brand-100/75">{{ __('Stop retyping bank statements. Everyone in your firm can upload, check and categorise each client’s statements, see their turnover against the threshold, and chase the months that are missing. Every change is logged.') }}</p>
+                        <p class="text-lg leading-relaxed text-brand-100/75">{{ __('Stop retyping bank statements. Everyone in your firm can upload, check and categorise each client’s statements, see their turnover against the threshold, chase the months that are missing, and download a year-end pack in Excel. Every change is logged.') }}</p>
                         <div>
                             @guest
                                 <a href="{{ route('register') }}" class="inline-flex h-11 items-center gap-2 rounded-xl bg-white px-5 text-sm font-semibold text-brand-950 shadow-sm transition hover:bg-brand-50">

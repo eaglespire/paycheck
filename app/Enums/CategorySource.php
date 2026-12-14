@@ -17,6 +17,19 @@ enum CategorySource: string
     case Matched = 'matched';
 
     /**
+     * Say how the row was filed, for exports.
+     */
+    public function label(): string
+    {
+        return match ($this) {
+            self::Manual => __('By a person'),
+            self::Rule => __('By a rule'),
+            self::BuiltIn => __('By a built-in rule'),
+            self::Matched => __('Paired as a transfer'),
+        };
+    }
+
+    /**
      * Determine whether the category was set without a person choosing it.
      */
     public function isAutomatic(): bool

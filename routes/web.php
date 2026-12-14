@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\LinkRequestController;
 use App\Http\Controllers\Web\MoneyController;
 use App\Http\Controllers\Web\StatementController;
 use App\Http\Controllers\Web\TeamController;
+use App\Http\Controllers\Web\YearEndPackController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -46,6 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('b/{business}/statements', [StatementController::class, 'index'])->name('businesses.statements');
             Route::get('b/{business}/statements/{upload}', [StatementController::class, 'show'])->name('businesses.statements.show');
             Route::get('b/{business}/money', MoneyController::class)->name('businesses.money');
+            Route::get('b/{business}/money/export', YearEndPackController::class)->middleware('throttle:10,1')->name('businesses.money.export');
         });
     });
 });

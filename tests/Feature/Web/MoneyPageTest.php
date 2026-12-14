@@ -80,3 +80,26 @@ it('opens the upload with the missing month’s account chosen', function () {
         ->get(route('businesses.statements', [$this->business, 'upload' => 1, 'account' => $other->ulid]))
         ->assertSee('bank_account: '.Js::from($other->ulid)->toHtml(), escape: false);
 });
+
+it('downloads the year-end pack, even on a read-only business', function () {
+    $accountant = User::factory()->create();
+    $this->business->users()->attach($accountant, ['role' => BusinessRole::Accountant]);
+    Upload::factory()->for($this->business)->create(['bank_account_id' => $this->account->id, 'status' => UploadStatus::Completed, 'period_start' => '2026-01-01', 'period_end' => '2026-01-31']);
+    $this->business->subscription->update(['status' => 'expired']);
+
+    $this->actingAs($accountant)
+        ->get(route('businesses.money', $this->business))
+        ->assertSee(e(route('businesses.money.export', [$this->business, 'year' => 2026])), escape: false);
+
+    $this->actingAs($accountant)
+        ->get(route('businesses.money.export', [$this->business, 'year' => 2026]))
+        ->assertOk()
+        ->assertDownload($this->business->name.' - year-end pack - Jan 2026 to Dec 2026.xlsx');
+});
+
+it('keeps the year-end pack from staff', function () {
+    $staff = User::factory()->create();
+    $this->business->users()->attach($staff, ['role' => BusinessRole::Staff]);
+
+    $this->actingAs($staff)->get(route('businesses.money.export', $this->business))->assertForbidden();
+});

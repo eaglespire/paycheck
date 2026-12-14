@@ -43,6 +43,25 @@ final readonly class MoneySummary
     ) {}
 
     /**
+     * The year's totals of each month-by-month figure.
+     *
+     * @return array{incomeKobo: int, spendingKobo: int, movedKobo: int, uncategorisedInKobo: int}
+     */
+    public function totals(): array
+    {
+        $totals = ['incomeKobo' => 0, 'spendingKobo' => 0, 'movedKobo' => 0, 'uncategorisedInKobo' => 0];
+
+        foreach ($this->months as $month) {
+            $totals['incomeKobo'] += $month['incomeKobo'];
+            $totals['spendingKobo'] += $month['spendingKobo'];
+            $totals['movedKobo'] += $month['movedKobo'];
+            $totals['uncategorisedInKobo'] += $month['uncategorisedInKobo'];
+        }
+
+        return $totals;
+    }
+
+    /**
      * The first calendar year of this financial year, as used in links.
      */
     public function year(): int

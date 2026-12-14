@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\StatementSuggestionController;
 use App\Http\Controllers\Api\V1\SubscriptionController;
 use App\Http\Controllers\Api\V1\TransactionController;
 use App\Http\Controllers\Api\V1\TransferController;
+use App\Http\Controllers\Api\V1\YearEndPackController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -109,6 +110,7 @@ Route::middleware('auth:sanctum')->group(function () {
                     });
 
                 Route::get('money', MoneyController::class)->name('money');
+                Route::get('money/export', YearEndPackController::class)->middleware('throttle:10,1')->name('money.export');
 
                 Route::get('statements', [StatementController::class, 'index'])->name('statements.index');
                 Route::post('statements', [StatementController::class, 'store'])

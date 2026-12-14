@@ -63,3 +63,16 @@ it('is only for the owner and the accountant', function () {
 
     $this->actingAs($staff)->getJson(route('api.v1.businesses.money', $this->business))->assertForbidden();
 });
+
+it('sends the year-end pack as an Excel file, only to the owner and the accountant', function () {
+    $this->actingAs($this->owner)
+        ->get(route('api.v1.businesses.money.export', [$this->business, 'year' => 2026]))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->assertDownload();
+
+    $staff = User::factory()->create();
+    $this->business->users()->attach($staff, ['role' => BusinessRole::Staff]);
+
+    $this->actingAs($staff)->getJson(route('api.v1.businesses.money.export', $this->business))->assertForbidden();
+});
